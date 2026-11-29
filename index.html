@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#142b45">
+<title>FollowUp Pro</title>
+<style>
+:root{--navy:#142b45;--blue:#2f6fed;--bg:#f4f7fb;--ink:#172334;--muted:#68778b;--line:#e5eaf1;--white:#fff;--green:#137a50;--amber:#9a5b00}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.45 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink)}
+header{background:var(--navy);color:white;padding:22px max(18px,calc((100vw - 1080px)/2));}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:12px;background:#315a7d;display:grid;place-items:center;font-weight:800;font-size:20px}.brand h1{font-size:21px;margin:0}.brand p{font-size:11px;letter-spacing:1.2px;color:#c7d6e5;margin:2px 0 0}
+.wrap{max-width:1080px;margin:24px auto;padding:0 16px}.topline{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.topline h2{margin:0;font-size:24px}.muted{color:var(--muted)}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:18px}.tab,button{border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:650;cursor:pointer}.tab{background:#e9eef5;color:#42536a}.tab.active{background:var(--navy);color:white}button.primary{background:var(--blue);color:white}button.secondary{background:#edf2f8;color:#26384d}button.danger{background:#fff0ef;color:#a12d25}button:disabled{opacity:.45;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}.card,.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:17px;box-shadow:0 2px 8px #1b355208}.statlabel{color:var(--muted);font-size:13px}.statnum{font-size:29px;font-weight:750;margin-top:4px}.panel h3{margin:0 0 12px;font-size:17px}.panel{margin-bottom:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.lead{padding:13px 0;border-top:1px solid var(--line)}.lead:first-of-type{border-top:0}.lead strong{display:block}.lead small{color:var(--muted)}
+.pill{font-size:12px;padding:5px 9px;border-radius:999px;background:#edf2f8;color:#46566b;white-space:nowrap}.pill.warn{background:#fff4df;color:var(--amber)}.pill.good{background:#e4f6ed;color:var(--green)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:flex;flex-direction:column;gap:6px;margin:12px 0}.field label{font-size:13px;font-weight:650;color:#46566b}input,select,textarea{width:100%;padding:11px 12px;border:1px solid #d7dfeb;border-radius:10px;background:white;font:inherit;color:var(--ink)}input:focus,select:focus,textarea:focus{outline:3px solid #dce8ff;border-color:var(--blue)}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.empty{padding:20px;text-align:center;color:var(--muted)}.search{max-width:330px}.hidden{display:none!important}footer{text-align:center;color:var(--muted);font-size:12px;padding:18px}
+.notice{background:#fff8e9;border:1px solid #f3dfb6;color:#75500c;border-radius:12px;padding:12px 14px;font-size:13px;margin-bottom:16px}
+@media(max-width:720px){.stats{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.topline{align-items:flex-start;flex-direction:column}.search{max-width:none;width:100%}.wrap{margin:18px auto}.tab{flex:1;padding:10px 8px;font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><div class="logo">F</div><div><h1>FollowUp Pro</h1><p>CUSTOMER FOLLOW-UP WORKSPACE</p></div></div></header>
+<main class="wrap">
+ <div class="topline"><div><div class="muted" style="font-size:13px">BUSINESS WORKSPACE</div><h2 id="businessHeading">My Business</h2></div><button class="secondary" id="installHelp">Install tips</button></div>
+ <div class="notice"><strong>Prototype:</strong> Your entries are saved only in this browser on this device. Do not enter sensitive or confidential customer information. This version has no login or cloud sync.</div>
+ <nav class="tabs" aria-label="Main navigation">
+  <button class="tab active" data-tab="dashboard">Dashboard</button><button class="tab" data-tab="customers">Customers</button><button class="tab" data-tab="add">Add customer</button><button class="tab" data-tab="settings">Settings</button>
+ </nav>
+ <section id="dashboard">
+  <div class="stats">
+   <div class="card"><div class="statlabel">Total customers</div><div class="statnum" id="totalCount">0</div></div>
+   <div class="card"><div class="statlabel">Need follow-up</div><div class="statnum" id="followCount">0</div></div>
+   <div class="card"><div class="statlabel">Booked jobs</div><div class="statnum" id="bookedCount">0</div></div>
+   <div class="card"><div class="statlabel">Completed</div><div class="statnum" id="completedCount">0</div></div>
+  </div>
+  <div class="panel"><div class="row"><h3>Customers needing attention</h3><button class="secondary" id="viewFollow">View all</button></div><div id="attentionList"></div></div>
+  <div class="panel"><h3>How to use FollowUp Pro</h3><p class="muted">Add a customer when someone asks about a service. Update their status as you send a quote, book the job, and complete the work. Check this dashboard to see who still needs a response.</p></div>
+ </section>
+ <section id="customers" class="hidden">
+  <div class="row" style="margin-bottom:12px"><h3 style="margin:0">Customer list</h3><input id="search" class="search" placeholder="Search customers or services"></div>
+  <div class="field"><label for="filter">Filter by status</label><select id="filter"><option>All statuses</option><option>New lead</option><option>Needs follow-up</option><option>Quote sent</option><option>Booked</option><option>Completed</option></select></div>
+  <div class="panel" id="customerList"></div>
+ </section>
+ <section id="add" class="hidden">
+  <div class="panel"><h3 id="formTitle">Add a customer</h3>
+   <form id="leadForm">
+    <div class="field"><label for="customerName">Customer name *</label><input id="customerName" required maxlength="80" placeholder="e.g. Alex Johnson"></div>
+    <div class="grid2">
+     <div class="field"><label for="service">Service requested *</label><input id="service" required maxlength="100" placeholder="e.g. House cleaning"></div>
+     <div class="field"><label for="phone">Phone (optional)</label><input id="phone" type="tel" maxlength="30" placeholder="Only if needed"></div>
+    </div>
+    <div class="grid2">
+     <div class="field"><label for="status">Status</label><select id="status"><option>New lead</option><option>Needs follow-up</option><option>Quote sent</option><option>Booked</option><option>Completed</option></select></div>
+     <div class="field"><label for="followDate">Follow-up date (optional)</label><input id="followDate" type="date"></div>
+    </div>
+    <div class="field"><label for="notes">Notes (optional)</label><textarea id="notes" rows="3" maxlength="500" placeholder="Brief job details"></textarea></div>
+    <div class="actions"><button class="primary" type="submit">Save customer</button><button class="secondary" type="button" id="cancelEdit">Cancel</button></div>
+   </form>
+  </div>
+ </section>
+ <section id="settings" class="hidden">
+  <div class="panel"><h3>Business settings</h3><div class="field"><label for="businessName">Business name</label><input id="businessName" maxlength="80" placeholder="My Business"></div><button class="primary" id="saveSettings">Save settings</button></div>
+  <div class="panel"><h3>Your data</h3><p class="muted">Export a backup as a CSV file, or clear the sample and test records from this browser.</p><div class="actions"><button class="secondary" id="exportCsv">Export customers (CSV)</button><button class="danger" id="clearData">Clear all records</button></div></div>
+ </section>
+</main>
+<footer>FollowUp Pro · Early prototype · Keep customer data private and secure.</footer>
+<script>
+const KEY='followup-pro-v1';
+let records=[],editingId=null,business='My Business';
+const $=id=>document.getElementById(id);
+const statuses=['New lead','Needs follow-up','Quote sent','Booked','Completed'];
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');records=Array.isArray(d.records)?d.records:[];business=d.business||'My Business'}catch(e){records=[]} $('businessHeading').textContent=business;$('businessName').value=business;render()}
+function save(){localStorage.setItem(KEY,JSON.stringify({records,business}));render()}
+function safe(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function pill(s){return `<span class="pill ${s==='Needs follow-up'?'warn':['Booked','Completed'].includes(s)?'good':''}">${safe(s)}</span>`}
+function card(r){return `<div class="lead"><div class="row"><div><strong>${safe(r.name)}</strong><small>${safe(r.service)}${r.followDate?' · Follow up: '+safe(r.followDate):''}</small></div>${pill(r.status)}</div><div class="actions"><select aria-label="Update status for ${safe(r.name)}" data-status="${r.id}" style="max-width:190px">${statuses.map(s=>`<option ${s===r.status?'selected':''}>${s}</option>`).join('')}</select><button class="secondary" data-edit="${r.id}">Edit</button><button class="danger" data-delete="${r.id}">Delete</button></div></div>`}
+function render(){
+ $('totalCount').textContent=records.length;$('followCount').textContent=records.filter(r=>r.status==='Needs follow-up').length;$('bookedCount').textContent=records.filter(r=>r.status==='Booked').length;$('completedCount').textContent=records.filter(r=>r.status==='Completed').length;
+ const needs=records.filter(r=>r.status==='Needs follow-up');$('attentionList').innerHTML=needs.length?needs.map(card).join(''):'<div class="empty">No customers currently need follow-up.</div>';
+ const q=($('search').value||'').toLowerCase(),f=$('filter').value;
+ const filtered=records.filter(r=>(f==='All statuses'||r.status===f)&&(`${r.name} ${r.service}`.toLowerCase().includes(q)));
+ $('customerList').innerHTML=filtered.length?filtered.map(card).join(''):'<div class="empty">No matching customers yet. Add a customer to get started.</div>';
+}
+function show(tab){document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));['dashboard','customers','add','settings'].forEach(id=>$(id).classList.toggle('hidden',id!==tab));if(tab==='add'&&!editingId)resetForm()}
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>show(b.dataset.tab)));
+$('viewFollow').onclick=()=>{$('filter').value='Needs follow-up';show('customers');render()};
+$('search').addEventListener('input',render);$('filter').addEventListener('change',render);
+function resetForm(){editingId=null;$('leadForm').reset();$('formTitle').textContent='Add a customer';$('cancelEdit').textContent='Cancel'}
+$('cancelEdit').onclick=()=>{resetForm();show('customers')};
+$('leadForm').addEventListener('submit',e=>{e.preventDefault();const r={id:editingId||Date.now(),name:$('customerName').value.trim(),service:$('service').value.trim(),phone:$('phone').value.trim(),status:$('status').value,followDate:$('followDate').value,notes:$('notes').value.trim()};if(!r.name||!r.service)return;if(editingId)records=records.map(x=>x.id===editingId?r:x);else records.unshift(r);save();resetForm();show('customers')});
+document.addEventListener('click',e=>{const edit=e.target.closest('[data-edit]'),del=e.target.closest('[data-delete]');if(edit){const r=records.find(x=>x.id===Number(edit.dataset.edit));if(!r)return;editingId=r.id;$('customerName').value=r.name;$('service').value=r.service;$('phone').value=r.phone||'';$('status').value=r.status;$('followDate').value=r.followDate||'';$('notes').value=r.notes||'';$('formTitle').textContent='Edit customer';show('add')}if(del){const id=Number(del.dataset.delete);if(confirm('Delete this customer record?')){records=records.filter(x=>x.id!==id);save()}}});
+document.addEventListener('change',e=>{if(e.target.matches('[data-status]')){const id=Number(e.target.dataset.status);records=records.map(r=>r.id===id?{...r,status:e.target.value}:r);save()}});
+$('saveSettings').onclick=()=>{business=$('businessName').value.trim()||'My Business';$('businessHeading').textContent=business;save();alert('Business name saved on this device.')};
+$('clearData').onclick=()=>{if(confirm('Permanently clear all records saved in this browser?')){records=[];save()}};
+$('exportCsv').onclick=()=>{const cols=['name','service','phone','status','followDate','notes'];const csv=[cols.join(','),...records.map(r=>cols.map(k=>'"'+String(r[k]||'').replace(/"/g,'""')+'"').join(','))].join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='followup-pro-customers.csv';a.click();URL.revokeObjectURL(a.href)};
+$('installHelp').onclick=()=>alert('To add this prototype to your home screen: on iPhone, open the hosted website in Safari, tap Share, then Add to Home Screen. On Android Chrome, open the site menu and choose Install app or Add to Home screen. Hosting and a proper installable app manifest are not included in this prototype.');
+load();
+</script>
+</body></html>
