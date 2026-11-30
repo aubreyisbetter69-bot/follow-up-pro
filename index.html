@@ -74,6 +74,29 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .message { font-size: 13px; margin-top: 12px; min-height: 18px; color: #a99aff; }
 .top-actions { display: flex; gap: 8px; align-items: center; }
 .email { font-size: 13px; color: #929bb2; }
+
+.trial-panel {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 18px; flex-wrap: wrap; margin-bottom: 18px;
+  background: linear-gradient(135deg,#211d3b,#151a2b);
+  border: 1px solid #51447e;
+}
+.trial-copy { min-width: 220px; flex: 1; }
+.trial-copy h2 { margin: 0 0 6px; font-size: 18px; }
+.trial-copy p { margin: 0; color: #b8bfd2; font-size: 13px; }
+.trial-days { color: #c5baff; font-size: 25px; font-weight: 800; white-space: nowrap; }
+.plan-preview {
+  display: grid; grid-template-columns: repeat(3,1fr);
+  gap: 12px; margin-top: 14px;
+}
+.plan-card { background: #101525; border: 1px solid #343b55; border-radius: 12px; padding: 15px; }
+.plan-card h3 { margin: 0 0 5px; color: #f4f5fb; font-size: 14px; }
+.plan-price { color: #b3a5ff; font-size: 21px; font-weight: 800; }
+.plan-card p { margin: 5px 0 0; color: #929bb2; font-size: 12px; }
+@media(max-width:650px) {
+  .plan-preview { grid-template-columns: 1fr; }
+}
+
 .stats {
   display: grid; grid-template-columns: repeat(4,1fr);
   gap: 12px; margin-bottom: 18px;
@@ -145,6 +168,13 @@ td strong { font-size: 14px; color: #f4f5fb; }
         <div><h1>FollowUp <span>Pro</span></h1><div class="sub">Your customer follow-up workspace</div></div>
         <div class="top-actions"><span class="email" id="signedInEmail"></span><button class="secondary" id="exportBtn">Export CSV</button><button class="secondary" id="signOutBtn">Sign out</button></div>
       </header>
+      <section class="panel trial-panel" aria-live="polite">
+        <div class="trial-copy">
+          <h2 id="trialHeading">Your 7-day free trial</h2>
+          <p id="trialMessage">No credit card is required during your trial.</p>
+        </div>
+        <div class="trial-days" id="trialDays">Loading…</div>
+      </section>
       <div class="stats">
         <div class="panel stat"><span>Total customers</span><strong id="totalCount">0</strong></div>
         <div class="panel stat"><span>New leads</span><strong id="newCount">0</strong></div>
@@ -162,6 +192,15 @@ td strong { font-size: 14px; color: #f4f5fb; }
             <tbody id="customerRows"></tbody>
           </table>
           <div id="emptyState" class="empty">No customers yet. Add your first lead to get started.</div>
+        </div>
+      </section>
+      <section class="panel" style="margin-top:18px">
+        <h2 style="margin:0 0 5px">Simple monthly plans</h2>
+        <p class="muted" style="margin:0">Choose a plan when your free trial ends. No payment details are collected during signup.</p>
+        <div class="plan-preview">
+          <div class="plan-card"><h3>Starter</h3><div class="plan-price">$9.99<span class="muted"> / month</span></div><p>For getting started with customer follow-ups.</p></div>
+          <div class="plan-card"><h3>Professional</h3><div class="plan-price">$19.99<span class="muted"> / month</span></div><p>For businesses managing a growing customer list.</p></div>
+          <div class="plan-card"><h3>Business</h3><div class="plan-price">$39.99<span class="muted"> / month</span></div><p>For businesses that need more room to grow.</p></div>
         </div>
       </section>
       <div id="appMessage" class="message" role="status"></div>
@@ -247,11 +286,57 @@ td strong { font-size: 14px; color: #f4f5fb; }
     render();
     setMessage("appMessage", "");
   }
+  async function loadTrial(user) {
+    const daysEl = $("trialDays");
+    const headingEl = $("trialHeading");
+    const messageEl = $("trialMessage");
+    daysEl.textContent = "Checking…";
+    try {
+      const { data, error } = await supabaseClient
+        .from("account_trials")
+        .select("trial_started_at,trial_ends_at,status")
+        .eq("user_id", user.id)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!data) {
+        headingEl.textContent = "Trial information unavailable";
+        messageEl.textContent = "Your account is signed in, but no trial record was found. Please contact support.";
+        daysEl.textContent = "—";
+        return;
+      }
+
+      const endTime = new Date(data.trial_ends_at).getTime();
+      if (!Number.isFinite(endTime)) throw new Error("The trial end date could not be read.");
+      const millisecondsLeft = endTime - Date.now();
+      const daysLeft = Math.max(0, Math.ceil(millisecondsLeft / 86400000));
+
+      if (data.status === "active") {
+        headingEl.textContent = "Your subscription is active";
+        messageEl.textContent = "Thanks for subscribing to FollowUp Pro.";
+        daysEl.textContent = "Active";
+      } else if (data.status === "canceled" || data.status === "expired" || millisecondsLeft <= 0) {
+        headingEl.textContent = "Your free trial has ended";
+        messageEl.textContent = "Choose a subscription plan to continue with FollowUp Pro. Billing checkout is not connected yet.";
+        daysEl.textContent = "Ended";
+      } else {
+        headingEl.textContent = "Your 7-day free trial";
+        messageEl.textContent = "No credit card is required during your trial. Your trial ends " +
+          new Date(endTime).toLocaleDateString(undefined, {month:"long", day:"numeric", year:"numeric"}) + ".";
+        daysEl.textContent = daysLeft + (daysLeft === 1 ? " day left" : " days left");
+      }
+    } catch (error) {
+      headingEl.textContent = "Trial status could not load";
+      messageEl.textContent = error.message || "Please refresh the page or contact support.";
+      daysEl.textContent = "—";
+    }
+  }
+
   async function enterApp(user) {
     currentUser = user;
     $("signedInEmail").textContent = user.email || "Signed in";
     showApp();
-    await loadCustomers();
+    await Promise.all([loadCustomers(), loadTrial(user)]);
   }
   function configureSupabase() {
     if (!window.supabase || SUPABASE_URL.includes("PASTE_") || SUPABASE_PUBLISHABLE_KEY.includes("PASTE_")) {
