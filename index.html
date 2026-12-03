@@ -398,7 +398,13 @@ td strong { font-size: 14px; color: #f4f5fb; }
     setMessage("authMessage", isSignUp ? "Creating your account…" : "Signing in…");
     try {
       if (isSignUp) {
-        const { data, error } = await supabaseClient.auth.signUp({email, password});
+        const { data, error } = await supabaseClient.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: "https://aubreyisbetter69-bot.github.io/follow-up-pro/"
+          }
+        });
         if (error) throw error;
         if (data.session) await enterApp(data.user);
         else setMessage("authMessage", "Account created. Check your email for a confirmation link, then return here and sign in.");
