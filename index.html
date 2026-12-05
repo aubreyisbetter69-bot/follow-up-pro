@@ -143,6 +143,8 @@ td strong { font-size: 14px; color: #f4f5fb; }
   .full { grid-column: auto; }
   .auth { padding: 23px; }
 }
+ .usage-track {height:10px;background:#292f45;border-radius:99px;overflow:hidden;margin:12px 0;}
+ .usage-fill {height:100%;background:linear-gradient(90deg,#8068ff,#a18cff);width:0%;transition:width .2s;}
 </style>
 </head>
 <body>
@@ -175,7 +177,13 @@ td strong { font-size: 14px; color: #f4f5fb; }
         </div>
         <div class="trial-days" id="trialDays">Loading…</div><button id="billingBtn" class="secondary hidden">Manage billing</button><button id="refreshBilling" class="secondary">Refresh status</button>
       </section>
-      <div id="workspace"><div class="stats">
+      <div id="workspace">
+      <section class="panel" style="margin-bottom:18px">
+        <div class="muted">Customer allowance</div>
+        <h2 id="usageCount" style="margin:8px 0">Loading…</h2>
+        <div class="usage-track" id="usageTrack"><div class="usage-fill" id="usageFill"></div></div>
+        <div class="muted" id="usageRemaining" role="status"></div>
+      </section><div class="stats">
         <div class="panel stat"><span>Total customers</span><strong id="totalCount">0</strong></div>
         <div class="panel stat"><span>New leads</span><strong id="newCount">0</strong></div>
         <div class="panel stat"><span>Need follow-up</span><strong id="followCount">0</strong></div>
@@ -191,6 +199,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
             <thead><tr><th>Customer</th><th>Phone / Email</th><th>Status</th><th>Follow-up</th><th>Actions</th></tr></thead>
             <tbody id="customerRows"></tbody>
           </table>
+          <div class="row" style="margin-top:14px"><button class="secondary" id="prevPage">Previous</button><span class="muted" id="pageInfo"></span><button class="secondary" id="nextPage">Next</button></div>
           <div id="emptyState" class="empty">No customers yet. Add your first lead to get started.</div>
         </div>
       </section>
@@ -201,19 +210,19 @@ td strong { font-size: 14px; color: #f4f5fb; }
     <div class="plan-card">
       <h3>Starter</h3>
       <div class="plan-price">$9.99<span class="muted"> / month</span></div>
-      <p>For getting started with customer follow-ups.</p>
+      <p>Up to 100 customers, follow-up tracking, notes and CSV export.</p>
       <button type="button" class="subscribe-btn" data-plan="starter">Choose Starter</button>
     </div>
     <div class="plan-card">
       <h3>Professional</h3>
       <div class="plan-price">$19.99<span class="muted"> / month</span></div>
-      <p>Same customer management tools; additional plan features are not yet available.</p>
+      <p>Up to 1,000 customers. Additional plan features are not yet available.</p>
       <button type="button" class="subscribe-btn" data-plan="professional">Choose Professional</button>
     </div>
     <div class="plan-card">
       <h3>Business</h3>
       <div class="plan-price">$39.99<span class="muted"> / month</span></div>
-      <p>Same customer management tools; additional plan features are not yet available.</p>
+      <p>Unlimited customer allowance (subject to technical limits). Additional plan features are not yet available.</p>
       <button type="button" class="subscribe-btn" data-plan="business">Choose Business</button>
     </div>
   </div>
@@ -251,6 +260,11 @@ td strong { font-size: 14px; color: #f4f5fb; }
   let supabaseClient = null;
   let currentUser = null;
   let customers = [];
+  let customerLimit = 0;
+  let loaded = false;
+  let page = 0;
+  let loadVersion = 0;
+  const pageSize = 50;
   let isSignUp = false;
   let access = false;
   let billingBusy = false;
@@ -266,7 +280,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
   function showAuth() { access = false; generation++; closeModal(); customers = []; render(); $("authView").classList.remove("hidden"); $("appView").classList.add("hidden"); }
   function showApp() { $("authView").classList.add("hidden"); $("appView").classList.remove("hidden"); }
   function openModal(customer = null) {
-    if (!access) return;
+    if (!access || !loaded || (!customer && customers.length >= customerLimit)) return;
     $("customerForm").reset();
     $("customerId").value = customer?.id || "";
     $("modalTitle").textContent = customer ? "Edit customer" : "Add customer";
@@ -287,7 +301,19 @@ td strong { font-size: 14px; color: #f4f5fb; }
     $("newCount").textContent = customers.filter(c => c.status === "New lead").length;
     $("followCount").textContent = customers.filter(c => c.status === "Needs follow-up").length;
     $("bookedCount").textContent = customers.filter(c => c.status === "Booked").length;
-    $("customerRows").innerHTML = filtered.map(c => `
+    const unlimited = customerLimit === 2147483647;
+    $("usageCount").textContent = loaded ? customers.length.toLocaleString() + (unlimited ? " customers / Unlimited" : " / " + customerLimit.toLocaleString()) : "Loading…";
+    $("usageTrack").classList.toggle("hidden", unlimited);
+    $("usageFill").style.width = loaded && customerLimit > 0 ? Math.min(100, customers.length / customerLimit * 100) + "%" : "0%";
+    $("usageRemaining").textContent = !loaded ? "Checking customer allowance" : unlimited ? "No practical plan limit" : Math.max(0, customerLimit-customers.length).toLocaleString() + " customer spaces remaining";
+    $("addBtn").disabled = !access || !loaded || customers.length >= customerLimit;
+    $("exportBtn").disabled = !access || !loaded;
+    const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    page = Math.max(0, Math.min(page, pages-1));
+    $("pageInfo").textContent = `Page ${page+1} of ${pages} · ${filtered.length} customers`;
+    $("prevPage").disabled = page === 0;
+    $("nextPage").disabled = page >= pages-1;
+    $("customerRows").innerHTML = filtered.slice(page*pageSize,(page+1)*pageSize).map(c => `
       <tr>
         <td><strong>${escapeHtml(c.name)}</strong>${c.notes ? `<div class="muted">${escapeHtml(c.notes).slice(0,75)}${c.notes.length>75?"…":""}</div>` : ""}</td>
         <td>${escapeHtml(c.phone || "—")}<div class="muted">${escapeHtml(c.email || "")}</div></td>
@@ -300,16 +326,36 @@ td strong { font-size: 14px; color: #f4f5fb; }
   async function loadCustomers() {
     if (!access) return;
     const version = generation;
-    setMessage("appMessage", "Loading your customers…");
-    const { data, error } = await supabaseClient.from("customers").select("*").order("created_at", {ascending:false});
-    if (version !== generation || !access) return;
-    if (error) { setMessage("appMessage", error.message, true); return; }
-    customers = data || [];
+    const request = ++loadVersion;
+    loaded = false;
+    customers = [];
     render();
-    setMessage("appMessage", "");
+    setMessage("appMessage", "Loading your customers…");
+    try {
+      const all = [];
+      const batchSize = 500;
+      for (let offset = 0; ; ) {
+        const { data, error } = await supabaseClient.from("customers").select("*").order("created_at", {ascending:false}).order("id", {ascending:false}).range(offset, offset+batchSize-1);
+        if (version !== generation || request !== loadVersion || !access) return;
+        if (error) throw error;
+        if (!data?.length) break;
+        all.push(...data);
+        offset += data.length;
+      }
+      customers = all;
+      loaded = true;
+      render();
+      setMessage("appMessage", "");
+    } catch(error) {
+      if (version !== generation || request !== loadVersion || !access) return;
+      setMessage("appMessage", error.message || "Could not load customers.", true);
+    }
   }
   function lockWorkspace() {
     access = false;
+    loaded = false;
+    customerLimit = 0;
+    page = 0;
     customers = [];
     render();
     closeModal();
@@ -328,13 +374,14 @@ td strong { font-size: 14px; color: #f4f5fb; }
     $("trialMessage").textContent = "Loading your billing status…";
     $("trialDays").textContent = "Checking…";
     try {
-      const [permission, subs, trial] = await Promise.all([
+      const [permission, subs, trial, limit] = await Promise.all([
         supabaseClient.rpc("has_followup_access"),
         supabaseClient.from("subscriptions").select("plan,status,trial_end,current_period_end,cancel_at_period_end,stripe_customer_id").eq("user_id",user.id).order("updated_at",{ascending:false}),
-        supabaseClient.from("account_trials").select("trial_ends_at,status").eq("user_id",user.id).maybeSingle()
+        supabaseClient.from("account_trials").select("trial_ends_at,status").eq("user_id",user.id).maybeSingle(),
+        supabaseClient.rpc("followup_customer_limit")
       ]);
       if (version !== generation) return;
-      for (const result of [permission,subs,trial]) if (result.error) throw result.error;
+      for (const result of [permission,subs,trial,limit]) if (result.error) throw result.error;
       const records = subs.data || [];
       const now = Date.now();
       const valid = records.find(r => (r.status === "active" && Date.parse(r.current_period_end)>now) || (r.status === "trialing" && Date.parse(r.trial_end)>now));
@@ -342,6 +389,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
       const row = valid || existing;
       const date = value => value ? new Date(value).toLocaleString() : "Unavailable";
       access = permission.data === true;
+      customerLimit = Number(limit.data) || 0;
       $("billingBtn").classList.toggle("hidden", !records.some(r=>r.stripe_customer_id));
       if (row) {
         $("trialHeading").textContent = (row.plan || "Subscription") + " — " + row.status;
@@ -359,7 +407,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
       }
       document.querySelectorAll(".subscribe-btn").forEach(b => b.disabled = billingBusy || !!existing || (access && records.length===0));
       $("workspace").classList.toggle("hidden", !access);
-      $("exportBtn").disabled = !access;
+      $("exportBtn").disabled = true;
       if (access) await loadCustomers();
     } catch(error) {
       if (version !== generation) return;
@@ -425,11 +473,13 @@ td strong { font-size: 14px; color: #f4f5fb; }
   $("addBtn").addEventListener("click", () => openModal());
   $("cancelModal").addEventListener("click", closeModal);
   $("customerModal").addEventListener("click", e => { if (e.target === $("customerModal")) closeModal(); });
-  $("searchInput").addEventListener("input", render);
+  $("searchInput").addEventListener("input", () => {page=0; render();});
+  $("prevPage").addEventListener("click", () => {page--; render();});
+  $("nextPage").addEventListener("click", () => {page++; render();});
 
   $("customerForm").addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (!currentUser || !access) return;
+    if (!currentUser || !access || !loaded) return;
     const id = $("customerId").value;
     const record = {
       name: $("customerName").value.trim(),
@@ -470,7 +520,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
   });
 
   $("exportBtn").addEventListener("click", () => {
-    if (!access) return;
+    if (!access || !loaded) return;
     const cols = ["name","phone","email","status","follow_up_date","notes","created_at"];
     const csvCell = value => `"${String(value ?? "").replace(/^[\s]*[=+@-]/, m => "'" + m).replace(/"/g,'""')}"`;
     const csv = [cols.join(","), ...customers.map(c => cols.map(k => csvCell(c[k])).join(","))].join("\r\n");
