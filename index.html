@@ -203,6 +203,24 @@ td strong { font-size: 14px; color: #f4f5fb; }
           <div id="emptyState" class="empty">No customers yet. Add your first lead to get started.</div>
         </div>
       </section>
+      <section class="panel" style="margin-top:18px" id="templatePanel">
+        <h2 style="margin:0 0 8px">Email templates <span class="pill">Professional</span></h2>
+        <p class="muted" id="templateLocked">Available with Professional and Business plans.</p>
+        <div id="templateTools" class="hidden">
+          <p class="muted">Save reusable messages. Copy them into your email app; nothing is sent automatically.</p>
+          <form id="templateForm">
+            <input type="hidden" id="templateId">
+            <label for="templatePreset">Ready-made message</label><select id="templatePreset"><option value="">Choose a starter message…</option><option value="quote">Quote follow-up</option><option value="welcome">Welcome</option><option value="appointment">Appointment reminder</option><option value="thanks">Thank you</option></select>
+            <label for="templateName">Template name</label><input id="templateName" required maxlength="120">
+            <label for="templateSubject">Subject</label><input id="templateSubject" required maxlength="250">
+            <label for="templateBody">Message (use [Customer Name] as a placeholder)</label><textarea id="templateBody" required maxlength="10000" rows="5"></textarea>
+            <div class="row" style="margin-top:12px"><button id="templateSave" type="submit">Save template</button><button type="button" class="secondary" id="templateReset">New template</button></div>
+          </form>
+          <label for="templateCustomer">Personalize copied message (optional)</label><input id="templateCustomer" placeholder="Customer name">
+          <div id="templateList" style="margin-top:16px"></div>
+          <div id="templateMessage" class="message" role="status"></div>
+        </div>
+      </section>
     </div><section class="panel" style="margin-top:18px">
   <h2 style="margin:0 0 5px">Simple monthly plans</h2>
   <p class="muted" style="margin:0">Your free trial starts at signup. Choose a paid plan after it ends. Existing subscribers can manage billing above.</p>
@@ -216,13 +234,13 @@ td strong { font-size: 14px; color: #f4f5fb; }
     <div class="plan-card">
       <h3>Professional</h3>
       <div class="plan-price">$19.99<span class="muted"> / month</span></div>
-      <p>Up to 1,000 customers. Additional plan features are not yet available.</p>
+      <p>Up to 1,000 customers and reusable email templates. More features coming soon.</p>
       <button type="button" class="subscribe-btn" data-plan="professional">Choose Professional</button>
     </div>
     <div class="plan-card">
       <h3>Business</h3>
       <div class="plan-price">$39.99<span class="muted"> / month</span></div>
-      <p>Unlimited customer allowance (subject to technical limits). Additional plan features are not yet available.</p>
+      <p>Unlimited customer allowance (subject to technical limits) and reusable email templates. More features coming soon.</p>
       <button type="button" class="subscribe-btn" data-plan="business">Choose Business</button>
     </div>
   </div>
@@ -269,6 +287,98 @@ td strong { font-size: 14px; color: #f4f5fb; }
   let access = false;
   let billingBusy = false;
   let generation = 0;
+  let professionalAccess = false;
+  let templates = [];
+  let templateRequest = 0;
+  let templateBusy = false;
+  function resetTemplate() { $("templateForm").reset(); $("templateId").value = ""; }
+  function clearTemplates() {
+    professionalAccess = false; templateRequest++; templates = [];
+    resetTemplate(); $("templateCustomer").value = ""; $("templateList").replaceChildren();
+    $("templateTools").classList.add("hidden"); $("templateLocked").classList.remove("hidden");
+    $("templateLocked").textContent = "Available with Professional and Business plans.";
+    setMessage("templateMessage", "");
+  }
+  function renderTemplates() {
+    const list = $("templateList"); list.replaceChildren();
+    if (!templates.length) { list.textContent = "No saved templates yet."; return; }
+    for (const t of templates) {
+      const card = document.createElement("div"); card.className = "plan-card"; card.style.marginBottom = "10px";
+      const title = document.createElement("h3"); title.textContent = t.name;
+      const subject = document.createElement("p"); subject.textContent = t.subject;
+      const body = document.createElement("p"); body.textContent = t.body; body.style.whiteSpace = "pre-wrap"; body.style.overflowWrap = "anywhere";
+      const actions = document.createElement("div"); actions.className = "row"; actions.style.marginTop = "10px";
+      for (const [label,action] of [["Edit","edit"],["Copy email","copy"],["Delete","delete"]]) {
+        const b = document.createElement("button"); b.type = "button"; b.className = action === "delete" ? "danger" : "secondary"; b.textContent = label; b.dataset.templateAction = action; b.dataset.templateId = t.id; actions.append(b);
+      }
+      card.append(title,subject,body,actions); list.append(card);
+    }
+  }
+  async function loadTemplates() {
+    if (!access || !professionalAccess || !currentUser) return;
+    const version = generation, request = ++templateRequest, uid = currentUser.id;
+    try {
+      const all = [];
+      for (let offset=0;;) {
+        const {data,error} = await supabaseClient.from("email_templates").select("id,name,subject,body").eq("user_id",uid).order("created_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499);
+        if (version !== generation || request !== templateRequest || !professionalAccess) return;
+        if (error) throw error;
+        if (!data?.length) break;
+        all.push(...data); offset += data.length;
+      }
+      templates = all; renderTemplates();
+    } catch(error) { if(version === generation && request === templateRequest) setMessage("templateMessage",error.message,true); }
+  }
+  async function enableTemplates(version) {
+    try {
+      const {data,error} = await supabaseClient.rpc("has_professional_access");
+      if (version !== generation || !access) return;
+      if (error) throw error;
+      professionalAccess = data === true;
+      $("templateTools").classList.toggle("hidden", !professionalAccess);
+      $("templateLocked").classList.toggle("hidden", professionalAccess);
+      if (professionalAccess) await loadTemplates();
+    } catch(error) { if(version === generation) $("templateLocked").textContent = "Could not verify template access. Refresh status to retry."; }
+  }
+  const presets = {
+    quote:["Quote follow-up","Following up on your quote","Hi [Customer Name],\n\nI wanted to follow up on your recent quote. Please let me know if you have any questions!\n\nThank you."],
+    welcome:["Welcome","Welcome!","Hi [Customer Name],\n\nThank you for choosing us. Please reach out if you have any questions."],
+    appointment:["Appointment reminder","Upcoming appointment","Hi [Customer Name],\n\nThis is a reminder about your upcoming appointment. Please confirm that the scheduled time still works for you."],
+    thanks:["Thank you","Thank you for your business","Hi [Customer Name],\n\nThank you for your business. We appreciate the opportunity to work with you!"]
+  };
+  $("templatePreset").addEventListener("change",()=>{
+    const p = presets[$("templatePreset").value]; if(!p) return;
+    if (($("templateName").value || $("templateBody").value) && !confirm("Replace the current draft with this starter message?")) { $("templatePreset").value=""; return; }
+    resetTemplate(); [$("templateName").value,$("templateSubject").value,$("templateBody").value]=p;
+  });
+  $("templateReset").addEventListener("click",resetTemplate);
+  $("templateForm").addEventListener("submit",async e=>{
+    e.preventDefault(); if(!access || !professionalAccess || !currentUser || templateBusy) return;
+    const version=generation, uid=currentUser.id, id=$("templateId").value;
+    const record={name:$("templateName").value.trim(),subject:$("templateSubject").value.trim(),body:$("templateBody").value.trim()};
+    if(Object.values(record).some(v=>!v)) {setMessage("templateMessage","Complete all fields.",true);return;}
+    templateBusy=true; $("templateSave").disabled=true;
+    try {
+      const result= id ? await supabaseClient.from("email_templates").update(record).eq("id",id).eq("user_id",uid).select("id").single() : await supabaseClient.from("email_templates").insert({...record,user_id:uid}).select("id").single();
+      if(version!==generation) return; if(result.error) throw result.error;
+      resetTemplate(); await loadTemplates(); if(version===generation) setMessage("templateMessage","Template saved.");
+    } catch(error) {if(version===generation) setMessage("templateMessage",error.message,true);}
+    finally {templateBusy=false; $("templateSave").disabled=false;}
+  });
+  $("templateList").addEventListener("click",async e=>{
+    if(!access || !professionalAccess || !currentUser || templateBusy) return;
+    const t=templates.find(x=>x.id===e.target.dataset.templateId); if(!t) return;
+    const action=e.target.dataset.templateAction, version=generation, uid=currentUser.id;
+    if(action==="edit") {resetTemplate(); $("templateId").value=t.id; $("templateName").value=t.name; $("templateSubject").value=t.subject; $("templateBody").value=t.body; $("templateName").focus();}
+    if(action==="copy") {
+      const name=$("templateCustomer").value.trim(); const personalize=v=>name?v.replaceAll("[Customer Name]",()=>name):v;
+      try {await navigator.clipboard.writeText("Subject: "+personalize(t.subject)+"\n\n"+personalize(t.body)); if(version===generation) setMessage("templateMessage","Email copied.");} catch(error){if(version===generation) setMessage("templateMessage","Clipboard unavailable. Select and copy the message manually.",true);}
+    }
+    if(action==="delete" && confirm("Delete this template?")) {
+      templateBusy=true;
+      try {const {error}=await supabaseClient.from("email_templates").delete().eq("id",t.id).eq("user_id",uid).select("id").single(); if(version!==generation)return; if(error)throw error; if($("templateId").value===t.id)resetTemplate(); await loadTemplates(); if(version===generation)setMessage("templateMessage","Template deleted.");} catch(error){if(version===generation)setMessage("templateMessage",error.message,true);} finally{templateBusy=false;}
+    }
+  });
 
   function setMessage(id, message, isError = false) {
     $(id).textContent = message || "";
@@ -277,7 +387,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   }
-  function showAuth() { access = false; generation++; closeModal(); customers = []; render(); $("authView").classList.remove("hidden"); $("appView").classList.add("hidden"); }
+  function showAuth() { clearTemplates(); access = false; generation++; closeModal(); customers = []; render(); $("authView").classList.remove("hidden"); $("appView").classList.add("hidden"); }
   function showApp() { $("authView").classList.add("hidden"); $("appView").classList.remove("hidden"); }
   function openModal(customer = null) {
     if (!access || !loaded || (!customer && customers.length >= customerLimit)) return;
@@ -352,6 +462,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
     }
   }
   function lockWorkspace() {
+    clearTemplates();
     access = false;
     loaded = false;
     customerLimit = 0;
@@ -408,7 +519,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
       document.querySelectorAll(".subscribe-btn").forEach(b => b.disabled = billingBusy || !!existing || (access && records.length===0));
       $("workspace").classList.toggle("hidden", !access);
       $("exportBtn").disabled = true;
-      if (access) await loadCustomers();
+      if (access) await Promise.all([loadCustomers(), enableTemplates(version)]);
     } catch(error) {
       if (version !== generation) return;
       lockWorkspace();
@@ -559,7 +670,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
         else { currentUser=null; showAuth(); }
       },0);
     });
-    window.addEventListener("focus",()=>{if(currentUser && !billingBusy && $("customerModal").classList.contains("hidden")) enterApp(currentUser);});
+    window.addEventListener("focus",()=>{if(currentUser && !billingBusy && $("customerModal").classList.contains("hidden") && !templateBusy && !$("templateName").value && !$("templateSubject").value && !$("templateBody").value) enterApp(currentUser);});
   }
 })();
 </script>
