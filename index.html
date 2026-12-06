@@ -198,7 +198,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
           <div><h2 style="margin:0">Customers</h2><div class="muted">Only you can access the customer records in this account.</div></div>
           <div class="row"><input id="searchInput" type="search" placeholder="Search customers…"><button id="addBtn">+ Add customer</button></div>
         </div>
-        <div class="table-wrap">
+        <div id="categoryFilterWrap" class="hidden"><label for="categoryFilter">Filter by category</label><select id="categoryFilter"></select></div><div class="table-wrap">
           <table>
             <thead><tr><th>Customer</th><th>Phone / Email</th><th>Status</th><th>Follow-up</th><th>Actions</th></tr></thead>
             <tbody id="customerRows"></tbody>
@@ -207,7 +207,8 @@ td strong { font-size: 14px; color: #f4f5fb; }
           <div id="emptyState" class="empty">No customers yet. Add your first lead to get started.</div>
         </div>
       </section>
-      <section class="panel" style="margin-top:18px" id="reminderPanel">
+      <section class="panel" style="margin-top:18px" id="categoryPanel"><h2>Customer categories <span class="pill">Professional</span></h2><p id="categoryLocked" class="muted">Available with Professional and Business plans.</p><div id="categoryTools" class="hidden"><form id="categoryForm"><input type="hidden" id="categoryId"><label for="categoryName">Category name</label><input id="categoryName" maxlength="80" required><label for="categoryColor">Color</label><input type="color" id="categoryColor" value="#9b8cff"><div class="row" style="margin-top:12px"><button>Save category</button><button type="button" class="secondary" id="categoryReset">New category</button></div></form><div id="categoryList" style="margin-top:12px"></div><p id="categoryMessage" role="status"></p></div></section>
+<section class="panel" style="margin-top:18px" id="reminderPanel">
 <h2 style="margin:0 0 8px">Follow-up reminders <span class="pill">Professional</span></h2>
 <p class="muted" id="reminderLocked">Available with Professional and Business plans.</p>
 <div id="reminderTools" class="hidden">
@@ -218,7 +219,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
 <div class="plan-card"><p>Next 7 days</p><strong id="reminderUpcoming">—</strong></div></div>
 <div id="reminderList" role="status"></div>
 <div class="row"><button type="button" class="secondary hidden" id="reminderMore">Show more</button></div>
-<p class="muted">Daily email reminders: not connected yet. Dashboard reminders are available while signed in.</p>
+<h3>Daily email reminder settings</h3><p class="muted">Delivery is not connected yet. Save your preferences for future activation. Emails will go to your confirmed account email.</p><form id="prefForm"><fieldset id="prefFields" disabled style="border:0;padding:0"><label><input style="width:auto" type="checkbox" id="prefEnabled"> Enable daily email reminders</label><label for="prefTime">Delivery time</label><input type="time" id="prefTime" value="09:00" required><label for="prefZone">Time zone (e.g. America/Chicago)</label><input id="prefZone" required maxlength="100" list="zones"><datalist id="zones"></datalist><label><input style="width:auto" type="checkbox" id="prefOverdue" checked> Overdue follow-ups</label><label><input style="width:auto" type="checkbox" id="prefToday" checked> Today's follow-ups</label><label><input style="width:auto" type="checkbox" id="prefUpcoming"> Next 7 days (excluding today)</label><button type="submit">Save preferences</button></fieldset></form><p id="prefMessage" role="status"></p>
 </div></section>
 <section class="panel" style="margin-top:18px" id="analyticsPanel">
         <h2 style="margin:0 0 8px">Advanced Analytics <span class="pill">Professional</span></h2>
@@ -272,13 +273,13 @@ td strong { font-size: 14px; color: #f4f5fb; }
     <div class="plan-card">
       <h3>Professional</h3>
       <div class="plan-price">$19.99<span class="muted"> / month</span></div>
-      <p>Up to 1,000 customers and reusable email templates and advanced analytics, plus dashboard reminders. More features coming soon.</p>
+      <p>Up to 1,000 customers and reusable email templates and advanced analytics, plus dashboard reminders and customer categories. More features coming soon.</p>
       <button type="button" class="subscribe-btn" data-plan="professional">Choose Professional</button>
     </div>
     <div class="plan-card">
       <h3>Business</h3>
       <div class="plan-price">$39.99<span class="muted"> / month</span></div>
-      <p>Unlimited customer allowance (subject to technical limits) and reusable email templates and advanced analytics, plus dashboard reminders. More features coming soon.</p>
+      <p>Unlimited customer allowance (subject to technical limits) and reusable email templates and advanced analytics, plus dashboard reminders and customer categories. More features coming soon.</p>
       <button type="button" class="subscribe-btn" data-plan="business">Choose Business</button>
     </div>
   </div>
@@ -298,7 +299,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
           <div><label for="customerEmail">Email</label><input id="customerEmail" type="email" maxlength="254"></div>
           <div><label for="customerStatus">Status</label><select id="customerStatus"><option>New lead</option><option>Needs follow-up</option><option>Quote sent</option><option>Booked</option><option>Completed</option></select></div>
           <div><label for="followUpDate">Follow-up date</label><input id="followUpDate" type="date"></div>
-          <div class="full"><label for="customerNotes">Notes</label><textarea id="customerNotes" maxlength="5000" placeholder="Quote details, requested service, or next steps…"></textarea></div>
+          <div class="full hidden" id="customerCategoryWrap"><label for="customerCategory">Category</label><select id="customerCategory"></select></div><div class="full"><label for="customerNotes">Notes</label><textarea id="customerNotes" maxlength="5000" placeholder="Quote details, requested service, or next steps…"></textarea></div>
         </div>
         <div class="modal-actions"><button type="button" class="secondary" id="cancelModal">Cancel</button><button type="submit" id="saveCustomerBtn">Save customer</button></div>
       </form>
@@ -329,6 +330,20 @@ td strong { font-size: 14px; color: #f4f5fb; }
   let templates = [];
   let templateRequest = 0;
   let templateBusy = false;
+  let categories=[], categoriesReady=false, premiumBusy=false, premiumDirty=false;
+  const premiumAllowed=()=>access && professionalAccess && currentUser;
+  function resetCategory(){ $("categoryForm").reset(); $("categoryId").value=""; }
+  function clearPremium(){categories=[];categoriesReady=false;premiumDirty=false;resetCategory();$("categoryList").replaceChildren();$("categoryTools").classList.add("hidden");$("categoryLocked").classList.remove("hidden");$("categoryFilterWrap").classList.add("hidden");$("categoryFilter").replaceChildren();$("customerCategory").replaceChildren();$("customerCategoryWrap").classList.add("hidden");$("prefForm").reset();$("prefFields").disabled=true;$("categoryMessage").textContent="";$("prefMessage").textContent="";}
+  function categoryOptions(el,first){const old=el.value;el.replaceChildren(new Option(first,""));for(const c of categories)el.add(new Option(c.name,c.id));if([...el.options].some(o=>o.value===old))el.value=old;}
+  function renderCategories(){categoryOptions($("categoryFilter"),"All customers");categoryOptions($("customerCategory"),"No category");const list=$("categoryList");list.replaceChildren();for(const c of categories){const row=document.createElement("div");row.className="plan-card row";const name=document.createElement("strong");name.textContent=c.name;name.style.borderLeft="5px solid "+c.color;name.style.paddingLeft="8px";row.append(name);for(const action of ["Edit","Delete"]){const b=document.createElement("button");b.type="button";b.className="secondary";b.textContent=action;b.onclick=()=>categoryAction(c,action);row.append(b);}list.append(row);}if(!categories.length)list.textContent="No categories yet.";}
+  async function loadPremium(version){const uid=currentUser.id;$("categoryTools").classList.remove("hidden");$("categoryLocked").classList.add("hidden");try{const all=[];for(let offset=0;;){const {data,error}=await supabaseClient.from("customer_categories").select("id,name,color").eq("user_id",uid).order("name").order("id").range(offset,offset+499);if(version!==generation)return;if(error)throw error;if(!data.length)break;all.push(...data);offset+=data.length;}categories=all;categoriesReady=true;renderCategories();$("categoryFilterWrap").classList.remove("hidden");render();}catch(e){if(version===generation)$("categoryMessage").textContent=e.message;}
+  try{const {data,error}=await supabaseClient.from("reminder_preferences").select("*").eq("user_id",uid).maybeSingle();if(version!==generation)return;if(error)throw error;$("prefEnabled").checked=data?.email_enabled??false;$("prefTime").value=(data?.delivery_time??"09:00").slice(0,5);$("prefZone").value=data?.timezone??Intl.DateTimeFormat().resolvedOptions().timeZone??"UTC";$("prefOverdue").checked=data?.include_overdue??true;$("prefToday").checked=data?.include_today??true;$("prefUpcoming").checked=data?.include_upcoming??false;$("prefFields").disabled=false;}catch(e){if(version===generation)$("prefMessage").textContent=e.message;}}
+  for(const zone of ["UTC",...(Intl.supportedValuesOf?.("timeZone")??["America/Chicago","America/New_York","America/Denver","America/Los_Angeles"])])$("zones").append(new Option(zone,zone));
+  $("categoryReset").onclick=resetCategory;$("categoryFilter").onchange=()=>{page=0;render();};
+  for(const id of ["categoryForm","prefForm"])$(id).addEventListener("input",()=>{premiumDirty=true;});
+  async function categoryAction(c,action){if(!premiumAllowed()||premiumBusy||!categoriesReady)return;if(action==="Edit"){$("categoryId").value=c.id;$("categoryName").value=c.name;$("categoryColor").value=c.color;premiumDirty=true;return;}if(!confirm("Delete this category? Customers will be kept."))return;const v=generation;premiumBusy=true;try{const {error}=await supabaseClient.from("customer_categories").delete().eq("id",c.id).eq("user_id",currentUser.id).select("id").single();if(v!==generation)return;if(error)throw error;categories=categories.filter(x=>x.id!==c.id);resetCategory();renderCategories();await loadCustomers();if(v===generation)$("categoryMessage").textContent="Category deleted.";}catch(e){if(v===generation)$("categoryMessage").textContent=e.message;}finally{premiumBusy=false;}}
+  $("categoryForm").onsubmit=async e=>{e.preventDefault();if(!premiumAllowed()||premiumBusy||!categoriesReady)return;const v=generation,uid=currentUser.id,id=$("categoryId").value,record={name:$("categoryName").value.trim(),color:$("categoryColor").value};if(!record.name)return;premiumBusy=true;try{const q=supabaseClient.from("customer_categories");const {data,error}=await (id?q.update(record).eq("id",id).eq("user_id",uid):q.insert({...record,user_id:uid})).select("id,name,color").single();if(v!==generation)return;if(error)throw error;categories=[...categories.filter(x=>x.id!==data.id),data].sort((a,b)=>a.name.localeCompare(b.name));resetCategory();renderCategories();render();$("categoryMessage").textContent="Category saved.";}catch(e){if(v===generation)$("categoryMessage").textContent=e.message;}finally{premiumBusy=false;}};
+  $("prefForm").onsubmit=async e=>{e.preventDefault();if(!premiumAllowed()||premiumBusy||$("prefFields").disabled)return;const v=generation,record={user_id:currentUser.id,email_enabled:$("prefEnabled").checked,delivery_time:$("prefTime").value,timezone:$("prefZone").value.trim(),include_overdue:$("prefOverdue").checked,include_today:$("prefToday").checked,include_upcoming:$("prefUpcoming").checked};if(record.email_enabled&&!record.include_overdue&&!record.include_today&&!record.include_upcoming){$("prefMessage").textContent="Select at least one reminder type.";return;}premiumBusy=true;$("prefFields").disabled=true;try{const {error}=await supabaseClient.from("reminder_preferences").upsert(record).select("user_id").single();if(v!==generation)return;if(error)throw error;$("prefMessage").textContent="Preferences saved. Email delivery is not active yet.";}catch(e){if(v===generation)$("prefMessage").textContent=e.message;}finally{premiumBusy=false;if(v===generation)$("prefFields").disabled=false;}};
   function localDateKey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
   function analyticsBar(parent,label,count,max) {
     const row=document.createElement("div"); row.className="row"; row.style.justifyContent="space-between";
@@ -393,7 +408,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
   }
   function resetTemplate() { $("templateForm").reset(); $("templateId").value = ""; }
   function clearTemplates() {
-    professionalAccess = false; templateRequest++; templates = [];
+    professionalAccess = false; clearPremium(); templateRequest++; templates = [];
     resetTemplate(); $("templateCustomer").value = ""; $("templateList").replaceChildren();
     $("templateTools").classList.add("hidden"); $("templateLocked").classList.remove("hidden");
     $("templateLocked").textContent = "Available with Professional and Business plans.";
@@ -439,7 +454,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
       $("templateTools").classList.toggle("hidden", !professionalAccess);
       $("templateLocked").classList.toggle("hidden", professionalAccess);
       renderAnalytics();
-      if (professionalAccess) await loadTemplates();
+      if (professionalAccess) await Promise.all([loadTemplates(),loadPremium(version)]);
     } catch(error) { if(version === generation) { $("templateLocked").textContent = "Could not verify template access. Refresh status to retry."; $("analyticsLocked").textContent="Could not verify analytics access. Refresh status to retry."; } }
   }
   const presets = {
@@ -494,6 +509,8 @@ td strong { font-size: 14px; color: #f4f5fb; }
   function openModal(customer = null) {
     if (!access || !loaded || (!customer && customers.length >= customerLimit)) return;
     $("customerForm").reset();
+    $("customerCategoryWrap").classList.toggle("hidden",!professionalAccess||!categoriesReady);
+    $("customerCategory").value=customer?.category_id||"";
     $("customerId").value = customer?.id || "";
     $("modalTitle").textContent = customer ? "Edit customer" : "Add customer";
     $("customerName").value = customer?.name || "";
@@ -508,7 +525,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
   function closeModal() { $("customerModal").classList.add("hidden"); }
   function render() {
     const q = $("searchInput").value.trim().toLowerCase();
-    const filtered = customers.filter(c => [c.name,c.phone,c.email,c.status,c.notes].some(v => String(v || "").toLowerCase().includes(q)));
+    const filtered = customers.filter(c => (!professionalAccess || !categoriesReady || !$("categoryFilter").value || c.category_id===$("categoryFilter").value) && [c.name,c.phone,c.email,c.status,c.notes].some(v => String(v || "").toLowerCase().includes(q)));
     $("totalCount").textContent = customers.length;
     $("newCount").textContent = customers.filter(c => c.status === "New lead").length;
     $("followCount").textContent = customers.filter(c => c.status === "Needs follow-up").length;
@@ -529,7 +546,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
       <tr>
         <td><strong>${escapeHtml(c.name)}</strong>${c.notes ? `<div class="muted">${escapeHtml(c.notes).slice(0,75)}${c.notes.length>75?"…":""}</div>` : ""}</td>
         <td>${escapeHtml(c.phone || "—")}<div class="muted">${escapeHtml(c.email || "")}</div></td>
-        <td><span class="pill">${escapeHtml(c.status)}</span></td>
+        <td><span class="pill">${escapeHtml(c.status)}</span>${professionalAccess && categoriesReady && categories.some(x=>x.id===c.category_id)?`<div class="muted">${escapeHtml(categories.find(x=>x.id===c.category_id).name)}</div>`:""}</td>
         <td>${escapeHtml(c.follow_up_date || "—")}</td>
         <td><div class="actions"><button class="secondary" data-edit="${escapeHtml(c.id)}">Edit</button><button class="danger" data-delete="${escapeHtml(c.id)}">Delete</button></div></td>
       </tr>`).join("");
@@ -703,6 +720,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
       follow_up_date: $("followUpDate").value || null,
       notes: $("customerNotes").value.trim() || null
     };
+    if (professionalAccess && categoriesReady && !$("customerCategoryWrap").classList.contains("hidden")) record.category_id=$("customerCategory").value||null;
     if (!record.name || !statusValues.includes(record.status)) return;
     $("saveCustomerBtn").disabled = true;
     try {
@@ -773,7 +791,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
         else { currentUser=null; showAuth(); }
       },0);
     });
-    window.addEventListener("focus",()=>{if(currentUser && !billingBusy && $("customerModal").classList.contains("hidden") && !templateBusy && !$("templateName").value && !$("templateSubject").value && !$("templateBody").value) enterApp(currentUser);});
+    window.addEventListener("focus",()=>{if(currentUser && !premiumBusy && !premiumDirty && !billingBusy && $("customerModal").classList.contains("hidden") && !templateBusy && !$("templateName").value && !$("templateSubject").value && !$("templateBody").value) enterApp(currentUser);});
   }
 })();
 </script>
