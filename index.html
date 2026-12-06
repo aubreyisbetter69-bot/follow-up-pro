@@ -207,7 +207,20 @@ td strong { font-size: 14px; color: #f4f5fb; }
           <div id="emptyState" class="empty">No customers yet. Add your first lead to get started.</div>
         </div>
       </section>
-      <section class="panel" style="margin-top:18px" id="analyticsPanel">
+      <section class="panel" style="margin-top:18px" id="reminderPanel">
+<h2 style="margin:0 0 8px">Follow-up reminders <span class="pill">Professional</span></h2>
+<p class="muted" id="reminderLocked">Available with Professional and Business plans.</p>
+<div id="reminderTools" class="hidden">
+<p class="muted">Your upcoming and overdue follow-ups, using your device's local calendar. Completed customers are excluded.</p>
+<div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+<div class="plan-card"><p>Overdue</p><strong id="reminderOverdue">—</strong></div>
+<div class="plan-card"><p>Today</p><strong id="reminderToday">—</strong></div>
+<div class="plan-card"><p>Next 7 days</p><strong id="reminderUpcoming">—</strong></div></div>
+<div id="reminderList" role="status"></div>
+<div class="row"><button type="button" class="secondary hidden" id="reminderMore">Show more</button></div>
+<p class="muted">Daily email reminders: not connected yet. Dashboard reminders are available while signed in.</p>
+</div></section>
+<section class="panel" style="margin-top:18px" id="analyticsPanel">
         <h2 style="margin:0 0 8px">Advanced Analytics <span class="pill">Professional</span></h2>
         <p class="muted" id="analyticsLocked">Available with Professional and Business plans.</p>
         <div id="analyticsTools" class="hidden">
@@ -259,13 +272,13 @@ td strong { font-size: 14px; color: #f4f5fb; }
     <div class="plan-card">
       <h3>Professional</h3>
       <div class="plan-price">$19.99<span class="muted"> / month</span></div>
-      <p>Up to 1,000 customers and reusable email templates and advanced analytics. More features coming soon.</p>
+      <p>Up to 1,000 customers and reusable email templates and advanced analytics, plus dashboard reminders. More features coming soon.</p>
       <button type="button" class="subscribe-btn" data-plan="professional">Choose Professional</button>
     </div>
     <div class="plan-card">
       <h3>Business</h3>
       <div class="plan-price">$39.99<span class="muted"> / month</span></div>
-      <p>Unlimited customer allowance (subject to technical limits) and reusable email templates and advanced analytics. More features coming soon.</p>
+      <p>Unlimited customer allowance (subject to technical limits) and reusable email templates and advanced analytics, plus dashboard reminders. More features coming soon.</p>
       <button type="button" class="subscribe-btn" data-plan="business">Choose Business</button>
     </div>
   </div>
@@ -324,7 +337,36 @@ td strong { font-size: 14px; color: #f4f5fb; }
     const track=document.createElement("div"); track.className="analytics-bar"; track.setAttribute("aria-hidden","true");
     const fill=document.createElement("span"); fill.style.width=(max>0?count/max*100:0)+"%"; track.append(fill); parent.append(row,track);
   }
+  let reminderLimit=20;
+  function renderReminders(){
+    const allowed=access && professionalAccess;
+    $("reminderTools").classList.toggle("hidden",!allowed);
+    $("reminderLocked").classList.toggle("hidden",allowed);
+    const list=$("reminderList"); list.replaceChildren();
+    $("reminderMore").classList.add("hidden");
+    for(const id of ["reminderOverdue","reminderToday","reminderUpcoming"]) $(id).textContent="—";
+    if(!allowed){reminderLimit=20;return;}
+    if(!loaded){list.textContent="Customer data not yet available.";return;}
+    const now=new Date(),today=localDateKey(now),end=new Date(now);end.setDate(end.getDate()+7);
+    const last=localDateKey(end);
+    const pending=customers.filter(c=>c.status!=="Completed" && c.follow_up_date && c.follow_up_date<=last).sort((a,b)=>a.follow_up_date.localeCompare(b.follow_up_date)||String(a.id).localeCompare(String(b.id)));
+    $("reminderOverdue").textContent=pending.filter(c=>c.follow_up_date<today).length.toLocaleString();
+    $("reminderToday").textContent=pending.filter(c=>c.follow_up_date===today).length.toLocaleString();
+    $("reminderUpcoming").textContent=pending.filter(c=>c.follow_up_date>today).length.toLocaleString();
+    if(!pending.length){list.textContent="No overdue or upcoming follow-ups.";return;}
+    for(const c of pending.slice(0,reminderLimit)){
+      const card=document.createElement("div");card.className="plan-card row";card.style.marginBottom="8px";card.style.justifyContent="space-between";
+      const info=document.createElement("div"),name=document.createElement("strong"),detail=document.createElement("p");
+      name.textContent=c.name;detail.textContent=(c.follow_up_date<today?"Overdue":c.follow_up_date===today?"Today":"Upcoming")+" · "+c.follow_up_date+" · "+c.status;
+      info.append(name,detail);const btn=document.createElement("button");btn.type="button";btn.className="secondary";btn.textContent="Edit customer";
+      btn.addEventListener("click",()=>{if(access && professionalAccess && loaded){const current=customers.find(x=>x.id===c.id);if(current)openModal(current);}});
+      card.append(info,btn);list.append(card);
+    }
+    $("reminderMore").classList.toggle("hidden",pending.length<=reminderLimit);
+  }
+  $("reminderMore").addEventListener("click",()=>{reminderLimit+=20;renderReminders();});
   function renderAnalytics() {
+    renderReminders();
     const allowed=access && professionalAccess;
     $("analyticsTools").classList.toggle("hidden",!allowed);
     $("analyticsLocked").classList.toggle("hidden",allowed);
