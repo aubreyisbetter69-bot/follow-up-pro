@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FollowUp Pro</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  color: #f4f5fb;
+  background: #090b12;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: radial-gradient(ellipse at top, #171c32 0%, #090b12 60%);
+  min-height: 100vh;
+}
+button,input,select,textarea { font: inherit; }
+.wrap { max-width: 1100px; margin: auto; padding: 32px 18px 60px; }
+header {
+  display: flex; justify-content: space-between;
+  align-items: center; gap: 16px; margin-bottom: 24px;
+}
+h1 { font-size: 29px; margin: 0; letter-spacing: -1px; }
+h1 span { color: #9b8cff; }
+h2 { color: #fff; }
+.sub { color: #929bb2; margin-top: 5px; font-size: 14px; }
+.panel {
+  background: rgba(20,24,39,.92);
+  border: 1px solid #292f45;
+  border-radius: 17px;
+  padding: 20px;
+  box-shadow: 0 12px 35px #00000035;
+}
+.auth {
+  max-width: 440px; margin: 7vh auto;
+  padding: 30px;
+}
+.auth h2 { margin: 25px 0 8px; }
+.muted { color: #929bb2; font-size: 14px; }
+label {
+  display: block; font-size: 13px;
+  font-weight: 650; margin: 13px 0 6px; color: #d9def0;
+}
+input,select,textarea {
+  width: 100%; padding: 12px;
+  border: 1px solid #343b55;
+  border-radius: 9px;
+  background: #101525; color: #f4f5fb;
+  outline: none;
+}
+input:focus,select:focus,textarea:focus {
+  border-color: #927cff;
+  box-shadow: 0 0 0 3px #927cff22;
+}
+textarea { min-height: 85px; resize: vertical; }
+button {
+  border: 0; border-radius: 9px; padding: 11px 15px;
+  background: linear-gradient(135deg,#8068ff,#a18cff);
+  color: white; font-weight: 700; cursor: pointer;
+  transition: .2s;
+}
+button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+button.secondary {
+  background: #252b40; color: #e0e4f4;
+  border: 1px solid #343b55;
+}
+button.danger { background: #48232d; color: #ffb8c2; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+.row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.auth .row button { flex: 1; }
+.message { font-size: 13px; margin-top: 12px; min-height: 18px; color: #a99aff; }
+.top-actions { display: flex; gap: 8px; align-items: center; }
+.email { font-size: 13px; color: #929bb2; }
+
+.trial-panel {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 18px; flex-wrap: wrap; margin-bottom: 18px;
+  background: linear-gradient(135deg,#211d3b,#151a2b);
+  border: 1px solid #51447e;
+}
+.trial-copy { min-width: 220px; flex: 1; }
+.trial-copy h2 { margin: 0 0 6px; font-size: 18px; }
+.trial-copy p { margin: 0; color: #b8bfd2; font-size: 13px; }
+.trial-days { color: #c5baff; font-size: 25px; font-weight: 800; white-space: nowrap; }
+.plan-preview {
+  display: grid; grid-template-columns: repeat(3,1fr);
+  gap: 12px; margin-top: 14px;
+}
+.plan-card { background: #101525; border: 1px solid #343b55; border-radius: 12px; padding: 15px; }
+.plan-card h3 { margin: 0 0 5px; color: #f4f5fb; font-size: 14px; }
+.plan-price { color: #b3a5ff; font-size: 21px; font-weight: 800; }
+.plan-card p { margin: 5px 0 0; color: #929bb2; font-size: 12px; }
+@media(max-width:650px) {
+  .plan-preview { grid-template-columns: 1fr; }
+}
+
+.stats {
+  display: grid; grid-template-columns: repeat(4,1fr);
+  gap: 12px; margin-bottom: 18px;
+}
+.stat { background: linear-gradient(145deg,#171d30,#111625); }
+.stat strong { display: block; font-size: 27px; margin-top: 8px; color: #b3a5ff; }
+.stat span { font-size: 13px; color: #929bb2; }
+.toolbar {
+  display: flex; justify-content: space-between;
+  gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px;
+}
+.toolbar input { max-width: 330px; }
+.table-wrap { overflow: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 700px; }
+th,td {
+  text-align: left; padding: 13px 10px;
+  border-bottom: 1px solid #292f45; font-size: 13px;
+}
+th { color: #929bb2; font-weight: 650; }
+td strong { font-size: 14px; color: #f4f5fb; }
+.pill {
+  display: inline-block; padding: 5px 9px;
+  border-radius: 99px; background: #292644;
+  color: #c5baff; font-size: 11px; font-weight: 700;
+}
+.actions { display: flex; gap: 6px; }
+.actions button { padding: 7px 9px; font-size: 12px; }
+.empty { text-align: center; padding: 35px; color: #929bb2; }
+.hidden { display: none !important; }
+.modal-backdrop {
+  position: fixed; inset: 0; background: #000b;
+  display: grid; place-items: center; padding: 16px; z-index: 5;
+}
+.modal { width: min(560px,100%); max-height: 92vh; overflow: auto; }
+.modal h2 { margin: 0 0 4px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.full { grid-column: 1/-1; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+@media(max-width:650px) {
+  .stats { grid-template-columns: repeat(2,1fr); }
+  header { align-items: flex-start; flex-direction: column; }
+  .top-actions { width: 100%; justify-content: space-between; }
+  .form-grid { grid-template-columns: 1fr; }
+  .full { grid-column: auto; }
+  .auth { padding: 23px; }
+}
+ .usage-track {height:10px;background:#292f45;border-radius:99px;overflow:hidden;margin:12px 0;}
+ .usage-fill {height:100%;background:linear-gradient(90deg,#8068ff,#a18cff);width:0%;transition:width .2s;}
+ .analytics-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;}
+ .analytics-bar {height:10px;background:#292f45;border-radius:99px;overflow:hidden;margin:6px 0 12px;}
+ .analytics-bar span {display:block;height:100%;background:linear-gradient(90deg,#8068ff,#a18cff);border-radius:99px;}
+ @media(max-width:650px){.analytics-grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <section id="authView" class="panel auth">
+      <h1>FollowUp <span>Pro</span></h1>
+      <p class="muted">Keep track of leads, quotes, and customers so no opportunity gets missed.</p>
+      <h2 id="authHeading">Sign in</h2>
+      <p class="muted" id="authHint">Welcome back. Sign in to open your workspace.</p>
+      <form id="authForm">
+        <label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="email" required>
+        <label for="authPassword">Password</label><input id="authPassword" type="password" minlength="6" autocomplete="current-password" required>
+        <div class="row" style="margin-top:17px">
+          <button id="authSubmit" type="submit">Sign in</button>
+          <button id="toggleAuth" class="secondary" type="button">Create account</button>
+        </div>
+      </form>
+      <div id="authMessage" class="message" role="status"></div>
+    </section>
+
+    <section id="appView" class="hidden">
+      <header>
+        <div><h1>FollowUp <span>Pro</span></h1><div class="sub">Your customer follow-up workspace</div></div>
+        <div class="top-actions"><span class="email" id="signedInEmail"></span><button class="secondary" id="exportBtn">Export CSV</button><button class="secondary" id="signOutBtn">Sign out</button></div>
+      </header>
+      <section class="panel trial-panel" aria-live="polite">
+        <div class="trial-copy">
+          <h2 id="trialHeading">Your 7-day free trial</h2>
+          <p id="trialMessage">No credit card is required during your trial.</p>
+        </div>
+        <div class="trial-days" id="trialDays">Loading…</div><button id="billingBtn" class="secondary hidden">Manage billing</button><button id="refreshBilling" class="secondary">Refresh status</button>
+      </section>
+      <div id="workspace">
+      <section class="panel" style="margin-bottom:18px">
+        <div class="muted">Customer allowance</div>
+        <h2 id="usageCount" style="margin:8px 0">Loading…</h2>
+        <div class="usage-track" id="usageTrack"><div class="usage-fill" id="usageFill"></div></div>
+        <div class="muted" id="usageRemaining" role="status"></div>
+      </section><div class="stats">
+        <div class="panel stat"><span>Total customers</span><strong id="totalCount">0</strong></div>
+        <div class="panel stat"><span>New leads</span><strong id="newCount">0</strong></div>
+        <div class="panel stat"><span>Need follow-up</span><strong id="followCount">0</strong></div>
+        <div class="panel stat"><span>Booked</span><strong id="bookedCount">0</strong></div>
+      </div>
+      <section class="panel">
+        <div class="toolbar">
+          <div><h2 style="margin:0">Customers</h2><div class="muted">Only you can access the customer records in this account.</div></div>
+          <div class="row"><input id="searchInput" type="search" placeholder="Search customers…"><button id="addBtn">+ Add customer</button></div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Customer</th><th>Phone / Email</th><th>Status</th><th>Follow-up</th><th>Actions</th></tr></thead>
+            <tbody id="customerRows"></tbody>
+          </table>
+          <div class="row" style="margin-top:14px"><button class="secondary" id="prevPage">Previous</button><span class="muted" id="pageInfo"></span><button class="secondary" id="nextPage">Next</button></div>
+          <div id="emptyState" class="empty">No customers yet. Add your first lead to get started.</div>
+        </div>
+      </section>
+      <section class="panel" style="margin-top:18px" id="reminderPanel">
+<h2 style="margin:0 0 8px">Follow-up reminders <span class="pill">Professional</span></h2>
+<p class="muted" id="reminderLocked">Available with Professional and Business plans.</p>
+<div id="reminderTools" class="hidden">
+<p class="muted">Your upcoming and overdue follow-ups, using your device's local calendar. Completed customers are excluded.</p>
+<div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+<div class="plan-card"><p>Overdue</p><strong id="reminderOverdue">—</strong></div>
+<div class="plan-card"><p>Today</p><strong id="reminderToday">—</strong></div>
+<div class="plan-card"><p>Next 7 days</p><strong id="reminderUpcoming">—</strong></div></div>
+<div id="reminderList" role="status"></div>
+<div class="row"><button type="button" class="secondary hidden" id="reminderMore">Show more</button></div>
+<p class="muted">Daily email reminders: not connected yet. Dashboard reminders are available while signed in.</p>
+</div></section>
+<section class="panel" style="margin-top:18px" id="analyticsPanel">
+        <h2 style="margin:0 0 8px">Advanced Analytics <span class="pill">Professional</span></h2>
+        <p class="muted" id="analyticsLocked">Available with Professional and Business plans.</p>
+        <div id="analyticsTools" class="hidden">
+          <p class="muted">Insights from your current customer records. Dates use your device's local calendar.</p>
+          <div id="analyticsStatus" class="muted" role="status"></div>
+          <div id="analyticsContent" class="hidden">
+            <div class="stats" style="margin-top:12px">
+              <div class="panel stat"><span>Booked or completed share</span><strong id="analyticsRate"></strong></div>
+              <div class="panel stat"><span>Overdue follow-ups</span><strong id="analyticsOverdue"></strong></div>
+              <div class="panel stat"><span>Due today / next 7 days</span><strong id="analyticsUpcoming"></strong></div>
+              <div class="panel stat"><span>Completed customers</span><strong id="analyticsCompleted"></strong></div>
+            </div>
+            <p class="muted">Booked or completed share is a snapshot, not a historical lead conversion rate. Completed customers are excluded from follow-up counts.</p>
+            <div class="analytics-grid">
+              <div class="plan-card"><h3>Customer pipeline</h3><div id="analyticsPipeline"></div></div>
+              <div class="plan-card"><h3>New customer records · last 6 months</h3><div id="analyticsGrowth"></div><p>Counts records still present, grouped by creation month.</p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="panel" style="margin-top:18px" id="templatePanel">
+        <h2 style="margin:0 0 8px">Email templates <span class="pill">Professional</span></h2>
+        <p class="muted" id="templateLocked">Available with Professional and Business plans.</p>
+        <div id="templateTools" class="hidden">
+          <p class="muted">Save reusable messages. Copy them into your email app; nothing is sent automatically.</p>
+          <form id="templateForm">
+            <input type="hidden" id="templateId">
+            <label for="templatePreset">Ready-made message</label><select id="templatePreset"><option value="">Choose a starter message…</option><option value="quote">Quote follow-up</option><option value="welcome">Welcome</option><option value="appointment">Appointment reminder</option><option value="thanks">Thank you</option></select>
+            <label for="templateName">Template name</label><input id="templateName" required maxlength="120">
+            <label for="templateSubject">Subject</label><input id="templateSubject" required maxlength="250">
+            <label for="templateBody">Message (use [Customer Name] as a placeholder)</label><textarea id="templateBody" required maxlength="10000" rows="5"></textarea>
+            <div class="row" style="margin-top:12px"><button id="templateSave" type="submit">Save template</button><button type="button" class="secondary" id="templateReset">New template</button></div>
+          </form>
+          <label for="templateCustomer">Personalize copied message (optional)</label><input id="templateCustomer" placeholder="Customer name">
+          <div id="templateList" style="margin-top:16px"></div>
+          <div id="templateMessage" class="message" role="status"></div>
+        </div>
+      </section>
+    </div><section class="panel" style="margin-top:18px">
+  <h2 style="margin:0 0 5px">Simple monthly plans</h2>
+  <p class="muted" style="margin:0">Your free trial starts at signup. Choose a paid plan after it ends. Existing subscribers can manage billing above.</p>
+  <div class="plan-preview">
+    <div class="plan-card">
+      <h3>Starter</h3>
+      <div class="plan-price">$9.99<span class="muted"> / month</span></div>
+      <p>Up to 100 customers, follow-up tracking, notes and CSV export.</p>
+      <button type="button" class="subscribe-btn" data-plan="starter">Choose Starter</button>
+    </div>
+    <div class="plan-card">
+      <h3>Professional</h3>
+      <div class="plan-price">$19.99<span class="muted"> / month</span></div>
+      <p>Up to 1,000 customers and reusable email templates and advanced analytics, plus dashboard reminders. More features coming soon.</p>
+      <button type="button" class="subscribe-btn" data-plan="professional">Choose Professional</button>
+    </div>
+    <div class="plan-card">
+      <h3>Business</h3>
+      <div class="plan-price">$39.99<span class="muted"> / month</span></div>
+      <p>Unlimited customer allowance (subject to technical limits) and reusable email templates and advanced analytics, plus dashboard reminders. More features coming soon.</p>
+      <button type="button" class="subscribe-btn" data-plan="business">Choose Business</button>
+    </div>
+  </div>
+</section>
+      <div id="appMessage" class="message" role="status"></div>
+    </section>
+  </main>
+
+  <div id="customerModal" class="modal-backdrop hidden">
+    <section class="panel modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <h2 id="modalTitle">Add customer</h2><p class="muted">Add the details you need to remember.</p>
+      <form id="customerForm">
+        <input id="customerId" type="hidden">
+        <div class="form-grid">
+          <div class="full"><label for="customerName">Customer name *</label><input id="customerName" required maxlength="120"></div>
+          <div><label for="customerPhone">Phone</label><input id="customerPhone" type="tel" maxlength="40"></div>
+          <div><label for="customerEmail">Email</label><input id="customerEmail" type="email" maxlength="254"></div>
+          <div><label for="customerStatus">Status</label><select id="customerStatus"><option>New lead</option><option>Needs follow-up</option><option>Quote sent</option><option>Booked</option><option>Completed</option></select></div>
+          <div><label for="followUpDate">Follow-up date</label><input id="followUpDate" type="date"></div>
+          <div class="full"><label for="customerNotes">Notes</label><textarea id="customerNotes" maxlength="5000" placeholder="Quote details, requested service, or next steps…"></textarea></div>
+        </div>
+        <div class="modal-actions"><button type="button" class="secondary" id="cancelModal">Cancel</button><button type="submit" id="saveCustomerBtn">Save customer</button></div>
+      </form>
+    </section>
+  </div>
+
+<script>
+(() => {
+  // Replace these two placeholders with your own Supabase Project URL and Publishable key.
+  const SUPABASE_URL = "https://zklaizrocqwwtfwpwovp.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_zpJiUealD249jl1bs7AIRg_gPPWzILf";
+
+  const $ = (id) => document.getElementById(id);
+  const statusValues = ["New lead", "Needs follow-up", "Quote sent", "Booked", "Completed"];
+  let supabaseClient = null;
+  let currentUser = null;
+  let customers = [];
+  let customerLimit = 0;
+  let loaded = false;
+  let page = 0;
+  let loadVersion = 0;
+  const pageSize = 50;
+  let isSignUp = false;
+  let access = false;
+  let billingBusy = false;
+  let generation = 0;
+  let professionalAccess = false;
+  let templates = [];
+  let templateRequest = 0;
+  let templateBusy = false;
+  function localDateKey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+  function analyticsBar(parent,label,count,max) {
+    const row=document.createElement("div"); row.className="row"; row.style.justifyContent="space-between";
+    const name=document.createElement("span"); name.textContent=label;
+    const value=document.createElement("strong"); value.textContent=count.toLocaleString(); row.append(name,value);
+    const track=document.createElement("div"); track.className="analytics-bar"; track.setAttribute("aria-hidden","true");
+    const fill=document.createElement("span"); fill.style.width=(max>0?count/max*100:0)+"%"; track.append(fill); parent.append(row,track);
+  }
+  let reminderLimit=20;
+  function renderReminders(){
+    const allowed=access && professionalAccess;
+    $("reminderTools").classList.toggle("hidden",!allowed);
+    $("reminderLocked").classList.toggle("hidden",allowed);
+    const list=$("reminderList"); list.replaceChildren();
+    $("reminderMore").classList.add("hidden");
+    for(const id of ["reminderOverdue","reminderToday","reminderUpcoming"]) $(id).textContent="—";
+    if(!allowed){reminderLimit=20;return;}
+    if(!loaded){list.textContent="Customer data not yet available.";return;}
+    const now=new Date(),today=localDateKey(now),end=new Date(now);end.setDate(end.getDate()+7);
+    const last=localDateKey(end);
+    const pending=customers.filter(c=>c.status!=="Completed" && c.follow_up_date && c.follow_up_date<=last).sort((a,b)=>a.follow_up_date.localeCompare(b.follow_up_date)||String(a.id).localeCompare(String(b.id)));
+    $("reminderOverdue").textContent=pending.filter(c=>c.follow_up_date<today).length.toLocaleString();
+    $("reminderToday").textContent=pending.filter(c=>c.follow_up_date===today).length.toLocaleString();
+    $("reminderUpcoming").textContent=pending.filter(c=>c.follow_up_date>today).length.toLocaleString();
+    if(!pending.length){list.textContent="No overdue or upcoming follow-ups.";return;}
+    for(const c of pending.slice(0,reminderLimit)){
+      const card=document.createElement("div");card.className="plan-card row";card.style.marginBottom="8px";card.style.justifyContent="space-between";
+      const info=document.createElement("div"),name=document.createElement("strong"),detail=document.createElement("p");
+      name.textContent=c.name;detail.textContent=(c.follow_up_date<today?"Overdue":c.follow_up_date===today?"Today":"Upcoming")+" · "+c.follow_up_date+" · "+c.status;
+      info.append(name,detail);const btn=document.createElement("button");btn.type="button";btn.className="secondary";btn.textContent="Edit customer";
+      btn.addEventListener("click",()=>{if(access && professionalAccess && loaded){const current=customers.find(x=>x.id===c.id);if(current)openModal(current);}});
+      card.append(info,btn);list.append(card);
+    }
+    $("reminderMore").classList.toggle("hidden",pending.length<=reminderLimit);
+  }
+  $("reminderMore").addEventListener("click",()=>{reminderLimit+=20;renderReminders();});
+  function renderAnalytics() {
+    renderReminders();
+    const allowed=access && professionalAccess;
+    $("analyticsTools").classList.toggle("hidden",!allowed);
+    $("analyticsLocked").classList.toggle("hidden",allowed);
+    $("analyticsContent").classList.toggle("hidden",!allowed || !loaded);
+    $("analyticsPipeline").replaceChildren(); $("analyticsGrowth").replaceChildren();
+    for(const id of ["analyticsRate","analyticsOverdue","analyticsUpcoming","analyticsCompleted"]) $(id).textContent="";
+    $("analyticsStatus").textContent=allowed && !loaded ? "Customer data not yet available." : "";
+    if(!allowed || !loaded) return;
+    const now=new Date(), today=localDateKey(now), end=new Date(now); end.setDate(end.getDate()+7);
+    const last=localDateKey(end), pending=customers.filter(c=>c.status!=="Completed" && c.follow_up_date);
+    const completed=customers.filter(c=>c.status==="Completed").length;
+    const booked=customers.filter(c=>c.status==="Booked").length;
+    $("analyticsRate").textContent=customers.length ? ((booked+completed)/customers.length*100).toFixed(1)+"%" : "—";
+    $("analyticsCompleted").textContent=completed.toLocaleString();
+    $("analyticsOverdue").textContent=pending.filter(c=>c.follow_up_date<today).length.toLocaleString();
+    $("analyticsUpcoming").textContent=pending.filter(c=>c.follow_up_date>=today && c.follow_up_date<=last).length.toLocaleString();
+    const counts=statusValues.map(status=>[status,customers.filter(c=>c.status===status).length]);
+    const other=customers.length-counts.reduce((sum,x)=>sum+x[1],0); if(other) counts.push(["Other",other]);
+    for(const [label,count] of counts) analyticsBar($("analyticsPipeline"),label,count,customers.length);
+    const months=[];
+    for(let i=5;i>=0;i--) {const d=new Date(now.getFullYear(),now.getMonth()-i,1); months.push({key:localDateKey(d).slice(0,7),label:d.toLocaleDateString(undefined,{month:"short",year:"numeric"}),count:0});}
+    for(const c of customers){if(!c.created_at)continue;const d=new Date(c.created_at);if(!Number.isFinite(d.getTime()))continue;const m=months.find(m=>m.key===localDateKey(d).slice(0,7));if(m)m.count++;}
+    const max=Math.max(0,...months.map(m=>m.count)); for(const m of months) analyticsBar($("analyticsGrowth"),m.label,m.count,max);
+  }
+  function resetTemplate() { $("templateForm").reset(); $("templateId").value = ""; }
+  function clearTemplates() {
+    professionalAccess = false; templateRequest++; templates = [];
+    resetTemplate(); $("templateCustomer").value = ""; $("templateList").replaceChildren();
+    $("templateTools").classList.add("hidden"); $("templateLocked").classList.remove("hidden");
+    $("templateLocked").textContent = "Available with Professional and Business plans.";
+    setMessage("templateMessage", "");
+    $("analyticsLocked").textContent="Available with Professional and Business plans."; renderAnalytics();
+  }
+  function renderTemplates() {
+    const list = $("templateList"); list.replaceChildren();
+    if (!templates.length) { list.textContent = "No saved templates yet."; return; }
+    for (const t of templates) {
+      const card = document.createElement("div"); card.className = "plan-card"; card.style.marginBottom = "10px";
+      const title = document.createElement("h3"); title.textContent = t.name;
+      const subject = document.createElement("p"); subject.textContent = t.subject;
+      const body = document.createElement("p"); body.textContent = t.body; body.style.whiteSpace = "pre-wrap"; body.style.overflowWrap = "anywhere";
+      const actions = document.createElement("div"); actions.className = "row"; actions.style.marginTop = "10px";
+      for (const [label,action] of [["Edit","edit"],["Copy email","copy"],["Delete","delete"]]) {
+        const b = document.createElement("button"); b.type = "button"; b.className = action === "delete" ? "danger" : "secondary"; b.textContent = label; b.dataset.templateAction = action; b.dataset.templateId = t.id; actions.append(b);
+      }
+      card.append(title,subject,body,actions); list.append(card);
+    }
+  }
+  async function loadTemplates() {
+    if (!access || !professionalAccess || !currentUser) return;
+    const version = generation, request = ++templateRequest, uid = currentUser.id;
+    try {
+      const all = [];
+      for (let offset=0;;) {
+        const {data,error} = await supabaseClient.from("email_templates").select("id,name,subject,body").eq("user_id",uid).order("created_at",{ascending:false}).order("id",{ascending:false}).range(offset,offset+499);
+        if (version !== generation || request !== templateRequest || !professionalAccess) return;
+        if (error) throw error;
+        if (!data?.length) break;
+        all.push(...data); offset += data.length;
+      }
+      templates = all; renderTemplates();
+    } catch(error) { if(version === generation && request === templateRequest) setMessage("templateMessage",error.message,true); }
+  }
+  async function enableTemplates(version) {
+    try {
+      const {data,error} = await supabaseClient.rpc("has_professional_access");
+      if (version !== generation || !access) return;
+      if (error) throw error;
+      professionalAccess = data === true;
+      $("templateTools").classList.toggle("hidden", !professionalAccess);
+      $("templateLocked").classList.toggle("hidden", professionalAccess);
+      renderAnalytics();
+      if (professionalAccess) await loadTemplates();
+    } catch(error) { if(version === generation) { $("templateLocked").textContent = "Could not verify template access. Refresh status to retry."; $("analyticsLocked").textContent="Could not verify analytics access. Refresh status to retry."; } }
+  }
+  const presets = {
+    quote:["Quote follow-up","Following up on your quote","Hi [Customer Name],\n\nI wanted to follow up on your recent quote. Please let me know if you have any questions!\n\nThank you."],
+    welcome:["Welcome","Welcome!","Hi [Customer Name],\n\nThank you for choosing us. Please reach out if you have any questions."],
+    appointment:["Appointment reminder","Upcoming appointment","Hi [Customer Name],\n\nThis is a reminder about your upcoming appointment. Please confirm that the scheduled time still works for you."],
+    thanks:["Thank you","Thank you for your business","Hi [Customer Name],\n\nThank you for your business. We appreciate the opportunity to work with you!"]
+  };
+  $("templatePreset").addEventListener("change",()=>{
+    const p = presets[$("templatePreset").value]; if(!p) return;
+    if (($("templateName").value || $("templateBody").value) && !confirm("Replace the current draft with this starter message?")) { $("templatePreset").value=""; return; }
+    resetTemplate(); [$("templateName").value,$("templateSubject").value,$("templateBody").value]=p;
+  });
+  $("templateReset").addEventListener("click",resetTemplate);
+  $("templateForm").addEventListener("submit",async e=>{
+    e.preventDefault(); if(!access || !professionalAccess || !currentUser || templateBusy) return;
+    const version=generation, uid=currentUser.id, id=$("templateId").value;
+    const record={name:$("templateName").value.trim(),subject:$("templateSubject").value.trim(),body:$("templateBody").value.trim()};
+    if(Object.values(record).some(v=>!v)) {setMessage("templateMessage","Complete all fields.",true);return;}
+    templateBusy=true; $("templateSave").disabled=true;
+    try {
+      const result= id ? await supabaseClient.from("email_templates").update(record).eq("id",id).eq("user_id",uid).select("id").single() : await supabaseClient.from("email_templates").insert({...record,user_id:uid}).select("id").single();
+      if(version!==generation) return; if(result.error) throw result.error;
+      resetTemplate(); await loadTemplates(); if(version===generation) setMessage("templateMessage","Template saved.");
+    } catch(error) {if(version===generation) setMessage("templateMessage",error.message,true);}
+    finally {templateBusy=false; $("templateSave").disabled=false;}
+  });
+  $("templateList").addEventListener("click",async e=>{
+    if(!access || !professionalAccess || !currentUser || templateBusy) return;
+    const t=templates.find(x=>x.id===e.target.dataset.templateId); if(!t) return;
+    const action=e.target.dataset.templateAction, version=generation, uid=currentUser.id;
+    if(action==="edit") {resetTemplate(); $("templateId").value=t.id; $("templateName").value=t.name; $("templateSubject").value=t.subject; $("templateBody").value=t.body; $("templateName").focus();}
+    if(action==="copy") {
+      const name=$("templateCustomer").value.trim(); const personalize=v=>name?v.replaceAll("[Customer Name]",()=>name):v;
+      try {await navigator.clipboard.writeText("Subject: "+personalize(t.subject)+"\n\n"+personalize(t.body)); if(version===generation) setMessage("templateMessage","Email copied.");} catch(error){if(version===generation) setMessage("templateMessage","Clipboard unavailable. Select and copy the message manually.",true);}
+    }
+    if(action==="delete" && confirm("Delete this template?")) {
+      templateBusy=true;
+      try {const {error}=await supabaseClient.from("email_templates").delete().eq("id",t.id).eq("user_id",uid).select("id").single(); if(version!==generation)return; if(error)throw error; if($("templateId").value===t.id)resetTemplate(); await loadTemplates(); if(version===generation)setMessage("templateMessage","Template deleted.");} catch(error){if(version===generation)setMessage("templateMessage",error.message,true);} finally{templateBusy=false;}
+    }
+  });
+
+  function setMessage(id, message, isError = false) {
+    $(id).textContent = message || "";
+    $(id).style.color = isError ? "#b42318" : "#315fe8";
+  }
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+  function showAuth() { clearTemplates(); access = false; generation++; closeModal(); customers = []; render(); $("authView").classList.remove("hidden"); $("appView").classList.add("hidden"); }
+  function showApp() { $("authView").classList.add("hidden"); $("appView").classList.remove("hidden"); }
+  function openModal(customer = null) {
+    if (!access || !loaded || (!customer && customers.length >= customerLimit)) return;
+    $("customerForm").reset();
+    $("customerId").value = customer?.id || "";
+    $("modalTitle").textContent = customer ? "Edit customer" : "Add customer";
+    $("customerName").value = customer?.name || "";
+    $("customerPhone").value = customer?.phone || "";
+    $("customerEmail").value = customer?.email || "";
+    $("customerStatus").value = customer?.status || "New lead";
+    $("followUpDate").value = customer?.follow_up_date || "";
+    $("customerNotes").value = customer?.notes || "";
+    $("customerModal").classList.remove("hidden");
+    $("customerName").focus();
+  }
+  function closeModal() { $("customerModal").classList.add("hidden"); }
+  function render() {
+    const q = $("searchInput").value.trim().toLowerCase();
+    const filtered = customers.filter(c => [c.name,c.phone,c.email,c.status,c.notes].some(v => String(v || "").toLowerCase().includes(q)));
+    $("totalCount").textContent = customers.length;
+    $("newCount").textContent = customers.filter(c => c.status === "New lead").length;
+    $("followCount").textContent = customers.filter(c => c.status === "Needs follow-up").length;
+    $("bookedCount").textContent = customers.filter(c => c.status === "Booked").length;
+    const unlimited = customerLimit === 2147483647;
+    $("usageCount").textContent = loaded ? customers.length.toLocaleString() + (unlimited ? " customers / Unlimited" : " / " + customerLimit.toLocaleString()) : "Loading…";
+    $("usageTrack").classList.toggle("hidden", unlimited);
+    $("usageFill").style.width = loaded && customerLimit > 0 ? Math.min(100, customers.length / customerLimit * 100) + "%" : "0%";
+    $("usageRemaining").textContent = !loaded ? "Checking customer allowance" : unlimited ? "No practical plan limit" : Math.max(0, customerLimit-customers.length).toLocaleString() + " customer spaces remaining";
+    $("addBtn").disabled = !access || !loaded || customers.length >= customerLimit;
+    $("exportBtn").disabled = !access || !loaded;
+    const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
+    page = Math.max(0, Math.min(page, pages-1));
+    $("pageInfo").textContent = `Page ${page+1} of ${pages} · ${filtered.length} customers`;
+    $("prevPage").disabled = page === 0;
+    $("nextPage").disabled = page >= pages-1;
+    $("customerRows").innerHTML = filtered.slice(page*pageSize,(page+1)*pageSize).map(c => `
+      <tr>
+        <td><strong>${escapeHtml(c.name)}</strong>${c.notes ? `<div class="muted">${escapeHtml(c.notes).slice(0,75)}${c.notes.length>75?"…":""}</div>` : ""}</td>
+        <td>${escapeHtml(c.phone || "—")}<div class="muted">${escapeHtml(c.email || "")}</div></td>
+        <td><span class="pill">${escapeHtml(c.status)}</span></td>
+        <td>${escapeHtml(c.follow_up_date || "—")}</td>
+        <td><div class="actions"><button class="secondary" data-edit="${escapeHtml(c.id)}">Edit</button><button class="danger" data-delete="${escapeHtml(c.id)}">Delete</button></div></td>
+      </tr>`).join("");
+    $("emptyState").classList.toggle("hidden", filtered.length > 0);
+    renderAnalytics();
+  }
+  async function loadCustomers() {
+    if (!access) return;
+    const version = generation;
+    const request = ++loadVersion;
+    loaded = false;
+    customers = [];
+    render();
+    setMessage("appMessage", "Loading your customers…");
+    try {
+      const all = [];
+      const batchSize = 500;
+      for (let offset = 0; ; ) {
+        const { data, error } = await supabaseClient.from("customers").select("*").order("created_at", {ascending:false}).order("id", {ascending:false}).range(offset, offset+batchSize-1);
+        if (version !== generation || request !== loadVersion || !access) return;
+        if (error) throw error;
+        if (!data?.length) break;
+        all.push(...data);
+        offset += data.length;
+      }
+      customers = all;
+      loaded = true;
+      render();
+      setMessage("appMessage", "");
+    } catch(error) {
+      if (version !== generation || request !== loadVersion || !access) return;
+      setMessage("appMessage", error.message || "Could not load customers.", true);
+    }
+  }
+  function lockWorkspace() {
+    clearTemplates();
+    access = false;
+    loaded = false;
+    customerLimit = 0;
+    page = 0;
+    customers = [];
+    render();
+    closeModal();
+    $("workspace").classList.add("hidden");
+    $("exportBtn").disabled = true;
+    $("billingBtn").classList.add("hidden");
+    document.querySelectorAll(".subscribe-btn").forEach(b => b.disabled = true);
+  }
+  async function enterApp(user) {
+    const version = ++generation;
+    currentUser = user;
+    $("signedInEmail").textContent = user.email || "Signed in";
+    lockWorkspace();
+    showApp();
+    $("trialHeading").textContent = "Checking account access";
+    $("trialMessage").textContent = "Loading your billing status…";
+    $("trialDays").textContent = "Checking…";
+    try {
+      const [permission, subs, trial, limit] = await Promise.all([
+        supabaseClient.rpc("has_followup_access"),
+        supabaseClient.from("subscriptions").select("plan,status,trial_end,current_period_end,cancel_at_period_end,stripe_customer_id").eq("user_id",user.id).order("updated_at",{ascending:false}),
+        supabaseClient.from("account_trials").select("trial_ends_at,status").eq("user_id",user.id).maybeSingle(),
+        supabaseClient.rpc("followup_customer_limit")
+      ]);
+      if (version !== generation) return;
+      for (const result of [permission,subs,trial,limit]) if (result.error) throw result.error;
+      const records = subs.data || [];
+      const now = Date.now();
+      const valid = records.find(r => (r.status === "active" && Date.parse(r.current_period_end)>now) || (r.status === "trialing" && Date.parse(r.trial_end)>now));
+      const existing = records.find(r => !["canceled","incomplete_expired"].includes(r.status));
+      const row = valid || existing;
+      const date = value => value ? new Date(value).toLocaleString() : "Unavailable";
+      access = permission.data === true;
+      customerLimit = Number(limit.data) || 0;
+      $("billingBtn").classList.toggle("hidden", !records.some(r=>r.stripe_customer_id));
+      if (row) {
+        $("trialHeading").textContent = (row.plan || "Subscription") + " — " + row.status;
+        $("trialMessage").textContent = row.status === "trialing" ? "Trial ends " + date(row.trial_end) : "Billing period ends " + date(row.current_period_end);
+        if (row.cancel_at_period_end) $("trialMessage").textContent += ". Cancellation scheduled.";
+        $("trialDays").textContent = access ? "Access enabled" : "Access restricted";
+      } else if (access) {
+        $("trialHeading").textContent = "Your free trial";
+        $("trialMessage").textContent = "No card required. Trial ends " + date(trial.data?.trial_ends_at);
+        $("trialDays").textContent = Math.max(0,Math.ceil((Date.parse(trial.data?.trial_ends_at)-now)/86400000)) + " days left";
+      } else {
+        $("trialHeading").textContent = "Choose a paid plan";
+        $("trialMessage").textContent = "Your workspace is restricted. Subscribe or manage billing to restore access. Your records are preserved.";
+        $("trialDays").textContent = "Restricted";
+      }
+      document.querySelectorAll(".subscribe-btn").forEach(b => b.disabled = billingBusy || !!existing || (access && records.length===0));
+      $("workspace").classList.toggle("hidden", !access);
+      $("exportBtn").disabled = true;
+      if (access) await Promise.all([loadCustomers(), enableTemplates(version)]);
+    } catch(error) {
+      if (version !== generation) return;
+      lockWorkspace();
+      $("trialHeading").textContent = "Could not verify access";
+      $("trialMessage").textContent = "Refresh status or contact support. " + error.message;
+      $("trialDays").textContent = "Unavailable";
+    }
+  }
+
+  function configureSupabase() {
+    if (!window.supabase || SUPABASE_URL.includes("PASTE_") || SUPABASE_PUBLISHABLE_KEY.includes("PASTE_")) {
+      setMessage("authMessage", "The Supabase URL and publishable key still need to be added to this file.", true);
+      return false;
+    }
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    return true;
+  }
+
+  $("toggleAuth").addEventListener("click", () => {
+    isSignUp = !isSignUp;
+    $("authHeading").textContent = isSignUp ? "Create your account" : "Sign in";
+    $("authHint").textContent = isSignUp ? "Create a private FollowUp Pro workspace." : "Welcome back. Sign in to open your workspace.";
+    $("authSubmit").textContent = isSignUp ? "Create account" : "Sign in";
+    $("toggleAuth").textContent = isSignUp ? "Back to sign in" : "Create account";
+    $("authPassword").autocomplete = isSignUp ? "new-password" : "current-password";
+    setMessage("authMessage", "");
+  });
+
+  $("authForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!supabaseClient && !configureSupabase()) return;
+    const email = $("authEmail").value.trim();
+    const password = $("authPassword").value;
+    $("authSubmit").disabled = true;
+    setMessage("authMessage", isSignUp ? "Creating your account…" : "Signing in…");
+    try {
+      if (isSignUp) {
+        const { data, error } = await supabaseClient.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: "https://aubreyisbetter69-bot.github.io/follow-up-pro/"
+          }
+        });
+        if (error) throw error;
+        if (data.session) await enterApp(data.user);
+        else setMessage("authMessage", "Account created. Check your email for a confirmation link, then return here and sign in.");
+      } else {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({email, password});
+        if (error) throw error;
+        await enterApp(data.user);
+      }
+    } catch (error) { setMessage("authMessage", error.message || "Something went wrong.", true); }
+    finally { $("authSubmit").disabled = false; }
+  });
+
+  $("signOutBtn").addEventListener("click", async () => {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) setMessage("appMessage", error.message, true);
+    else { customers = []; currentUser = null; showAuth(); setMessage("authMessage", "You have signed out."); }
+  });
+  $("addBtn").addEventListener("click", () => openModal());
+  $("cancelModal").addEventListener("click", closeModal);
+  $("customerModal").addEventListener("click", e => { if (e.target === $("customerModal")) closeModal(); });
+  $("searchInput").addEventListener("input", () => {page=0; render();});
+  $("prevPage").addEventListener("click", () => {page--; render();});
+  $("nextPage").addEventListener("click", () => {page++; render();});
+
+  $("customerForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!currentUser || !access || !loaded) return;
+    const id = $("customerId").value;
+    const record = {
+      name: $("customerName").value.trim(),
+      phone: $("customerPhone").value.trim() || null,
+      email: $("customerEmail").value.trim() || null,
+      status: $("customerStatus").value,
+      follow_up_date: $("followUpDate").value || null,
+      notes: $("customerNotes").value.trim() || null
+    };
+    if (!record.name || !statusValues.includes(record.status)) return;
+    $("saveCustomerBtn").disabled = true;
+    try {
+      const result = id
+        ? await supabaseClient.from("customers").update(record).eq("id", id).select().single()
+        : await supabaseClient.from("customers").insert(record).select().single();
+      if (result.error) throw result.error;
+      closeModal();
+      await loadCustomers();
+    } catch (error) { setMessage("appMessage", error.message || "Could not save customer.", true); }
+    finally { $("saveCustomerBtn").disabled = false; }
+  });
+
+  $("customerRows").addEventListener("click", async (event) => {
+    if (!access) return;
+    const editId = event.target?.dataset?.edit;
+    const deleteId = event.target?.dataset?.delete;
+    if (editId) {
+      const customer = customers.find(c => c.id === editId);
+      if (customer) openModal(customer);
+    }
+    if (deleteId) {
+      const customer = customers.find(c => c.id === deleteId);
+      if (!customer || !confirm(`Delete ${customer.name}? This cannot be undone.`)) return;
+      const { error } = await supabaseClient.from("customers").delete().eq("id", deleteId);
+      if (error) setMessage("appMessage", error.message, true);
+      else await loadCustomers();
+    }
+  });
+
+  $("exportBtn").addEventListener("click", () => {
+    if (!access || !loaded) return;
+    const cols = ["name","phone","email","status","follow_up_date","notes","created_at"];
+    const csvCell = value => `"${String(value ?? "").replace(/^[\s]*[=+@-]/, m => "'" + m).replace(/"/g,'""')}"`;
+    const csv = [cols.join(","), ...customers.map(c => cols.map(k => csvCell(c[k])).join(","))].join("\r\n");
+    const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "followup-pro-customers.csv"; a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  $("refreshBilling").addEventListener("click", () => { if(currentUser) enterApp(currentUser); });
+  async function billing(body) {
+    if (billingBusy) return;
+    billingBusy = true;
+    $("billingBtn").disabled = true;
+    document.querySelectorAll(".subscribe-btn").forEach(b=>b.disabled=true);
+    try {
+      const {data:{session},error} = await supabaseClient.auth.getSession();
+      if(error || !session) throw new Error("Please sign in again.");
+      const response = await fetch(SUPABASE_URL + "/functions/v1/super-worker", {
+        method:"POST", headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify(body)
+      });
+      const result = await response.json();
+      if(!response.ok || !result.url) throw new Error(result.error || "Could not open billing.");
+      const url = new URL(result.url);
+      if(url.protocol !== "https:" || !["checkout.stripe.com","billing.stripe.com"].includes(url.hostname)) throw new Error("Unexpected billing URL.");
+      location.assign(url.href);
+    } catch(error) { alert(error.message); }
+    finally { billingBusy=false; $("billingBtn").disabled=false; if(currentUser) enterApp(currentUser); }
+  }
+  $("billingBtn").addEventListener("click",()=>billing({action:"portal"}));
+  document.querySelectorAll(".subscribe-btn").forEach(b=>b.addEventListener("click",()=>billing({plan:b.dataset.plan})));
+  if (configureSupabase()) {
+    supabaseClient.auth.onAuthStateChange((event,session)=>{
+      setTimeout(()=>{
+        if(session?.user) { if(currentUser?.id !== session.user.id || event === "SIGNED_IN") enterApp(session.user); }
+        else { currentUser=null; showAuth(); }
+      },0);
+    });
+    window.addEventListener("focus",()=>{if(currentUser && !billingBusy && $("customerModal").classList.contains("hidden") && !templateBusy && !$("templateName").value && !$("templateSubject").value && !$("templateBody").value) enterApp(currentUser);});
+  }
+})();
+</script>
+</body>
+</html>
