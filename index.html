@@ -145,6 +145,10 @@ td strong { font-size: 14px; color: #f4f5fb; }
 }
  .usage-track {height:10px;background:#292f45;border-radius:99px;overflow:hidden;margin:12px 0;}
  .usage-fill {height:100%;background:linear-gradient(90deg,#8068ff,#a18cff);width:0%;transition:width .2s;}
+ .analytics-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px;}
+ .analytics-bar {height:10px;background:#292f45;border-radius:99px;overflow:hidden;margin:6px 0 12px;}
+ .analytics-bar span {display:block;height:100%;background:linear-gradient(90deg,#8068ff,#a18cff);border-radius:99px;}
+ @media(max-width:650px){.analytics-grid{grid-template-columns:1fr;}}
 </style>
 </head>
 <body>
@@ -203,6 +207,27 @@ td strong { font-size: 14px; color: #f4f5fb; }
           <div id="emptyState" class="empty">No customers yet. Add your first lead to get started.</div>
         </div>
       </section>
+      <section class="panel" style="margin-top:18px" id="analyticsPanel">
+        <h2 style="margin:0 0 8px">Advanced Analytics <span class="pill">Professional</span></h2>
+        <p class="muted" id="analyticsLocked">Available with Professional and Business plans.</p>
+        <div id="analyticsTools" class="hidden">
+          <p class="muted">Insights from your current customer records. Dates use your device's local calendar.</p>
+          <div id="analyticsStatus" class="muted" role="status"></div>
+          <div id="analyticsContent" class="hidden">
+            <div class="stats" style="margin-top:12px">
+              <div class="panel stat"><span>Booked or completed share</span><strong id="analyticsRate"></strong></div>
+              <div class="panel stat"><span>Overdue follow-ups</span><strong id="analyticsOverdue"></strong></div>
+              <div class="panel stat"><span>Due today / next 7 days</span><strong id="analyticsUpcoming"></strong></div>
+              <div class="panel stat"><span>Completed customers</span><strong id="analyticsCompleted"></strong></div>
+            </div>
+            <p class="muted">Booked or completed share is a snapshot, not a historical lead conversion rate. Completed customers are excluded from follow-up counts.</p>
+            <div class="analytics-grid">
+              <div class="plan-card"><h3>Customer pipeline</h3><div id="analyticsPipeline"></div></div>
+              <div class="plan-card"><h3>New customer records · last 6 months</h3><div id="analyticsGrowth"></div><p>Counts records still present, grouped by creation month.</p></div>
+            </div>
+          </div>
+        </div>
+      </section>
       <section class="panel" style="margin-top:18px" id="templatePanel">
         <h2 style="margin:0 0 8px">Email templates <span class="pill">Professional</span></h2>
         <p class="muted" id="templateLocked">Available with Professional and Business plans.</p>
@@ -234,13 +259,13 @@ td strong { font-size: 14px; color: #f4f5fb; }
     <div class="plan-card">
       <h3>Professional</h3>
       <div class="plan-price">$19.99<span class="muted"> / month</span></div>
-      <p>Up to 1,000 customers and reusable email templates. More features coming soon.</p>
+      <p>Up to 1,000 customers and reusable email templates and advanced analytics. More features coming soon.</p>
       <button type="button" class="subscribe-btn" data-plan="professional">Choose Professional</button>
     </div>
     <div class="plan-card">
       <h3>Business</h3>
       <div class="plan-price">$39.99<span class="muted"> / month</span></div>
-      <p>Unlimited customer allowance (subject to technical limits) and reusable email templates. More features coming soon.</p>
+      <p>Unlimited customer allowance (subject to technical limits) and reusable email templates and advanced analytics. More features coming soon.</p>
       <button type="button" class="subscribe-btn" data-plan="business">Choose Business</button>
     </div>
   </div>
@@ -291,6 +316,39 @@ td strong { font-size: 14px; color: #f4f5fb; }
   let templates = [];
   let templateRequest = 0;
   let templateBusy = false;
+  function localDateKey(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; }
+  function analyticsBar(parent,label,count,max) {
+    const row=document.createElement("div"); row.className="row"; row.style.justifyContent="space-between";
+    const name=document.createElement("span"); name.textContent=label;
+    const value=document.createElement("strong"); value.textContent=count.toLocaleString(); row.append(name,value);
+    const track=document.createElement("div"); track.className="analytics-bar"; track.setAttribute("aria-hidden","true");
+    const fill=document.createElement("span"); fill.style.width=(max>0?count/max*100:0)+"%"; track.append(fill); parent.append(row,track);
+  }
+  function renderAnalytics() {
+    const allowed=access && professionalAccess;
+    $("analyticsTools").classList.toggle("hidden",!allowed);
+    $("analyticsLocked").classList.toggle("hidden",allowed);
+    $("analyticsContent").classList.toggle("hidden",!allowed || !loaded);
+    $("analyticsPipeline").replaceChildren(); $("analyticsGrowth").replaceChildren();
+    for(const id of ["analyticsRate","analyticsOverdue","analyticsUpcoming","analyticsCompleted"]) $(id).textContent="";
+    $("analyticsStatus").textContent=allowed && !loaded ? "Customer data not yet available." : "";
+    if(!allowed || !loaded) return;
+    const now=new Date(), today=localDateKey(now), end=new Date(now); end.setDate(end.getDate()+7);
+    const last=localDateKey(end), pending=customers.filter(c=>c.status!=="Completed" && c.follow_up_date);
+    const completed=customers.filter(c=>c.status==="Completed").length;
+    const booked=customers.filter(c=>c.status==="Booked").length;
+    $("analyticsRate").textContent=customers.length ? ((booked+completed)/customers.length*100).toFixed(1)+"%" : "—";
+    $("analyticsCompleted").textContent=completed.toLocaleString();
+    $("analyticsOverdue").textContent=pending.filter(c=>c.follow_up_date<today).length.toLocaleString();
+    $("analyticsUpcoming").textContent=pending.filter(c=>c.follow_up_date>=today && c.follow_up_date<=last).length.toLocaleString();
+    const counts=statusValues.map(status=>[status,customers.filter(c=>c.status===status).length]);
+    const other=customers.length-counts.reduce((sum,x)=>sum+x[1],0); if(other) counts.push(["Other",other]);
+    for(const [label,count] of counts) analyticsBar($("analyticsPipeline"),label,count,customers.length);
+    const months=[];
+    for(let i=5;i>=0;i--) {const d=new Date(now.getFullYear(),now.getMonth()-i,1); months.push({key:localDateKey(d).slice(0,7),label:d.toLocaleDateString(undefined,{month:"short",year:"numeric"}),count:0});}
+    for(const c of customers){if(!c.created_at)continue;const d=new Date(c.created_at);if(!Number.isFinite(d.getTime()))continue;const m=months.find(m=>m.key===localDateKey(d).slice(0,7));if(m)m.count++;}
+    const max=Math.max(0,...months.map(m=>m.count)); for(const m of months) analyticsBar($("analyticsGrowth"),m.label,m.count,max);
+  }
   function resetTemplate() { $("templateForm").reset(); $("templateId").value = ""; }
   function clearTemplates() {
     professionalAccess = false; templateRequest++; templates = [];
@@ -298,6 +356,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
     $("templateTools").classList.add("hidden"); $("templateLocked").classList.remove("hidden");
     $("templateLocked").textContent = "Available with Professional and Business plans.";
     setMessage("templateMessage", "");
+    $("analyticsLocked").textContent="Available with Professional and Business plans."; renderAnalytics();
   }
   function renderTemplates() {
     const list = $("templateList"); list.replaceChildren();
@@ -337,8 +396,9 @@ td strong { font-size: 14px; color: #f4f5fb; }
       professionalAccess = data === true;
       $("templateTools").classList.toggle("hidden", !professionalAccess);
       $("templateLocked").classList.toggle("hidden", professionalAccess);
+      renderAnalytics();
       if (professionalAccess) await loadTemplates();
-    } catch(error) { if(version === generation) $("templateLocked").textContent = "Could not verify template access. Refresh status to retry."; }
+    } catch(error) { if(version === generation) { $("templateLocked").textContent = "Could not verify template access. Refresh status to retry."; $("analyticsLocked").textContent="Could not verify analytics access. Refresh status to retry."; } }
   }
   const presets = {
     quote:["Quote follow-up","Following up on your quote","Hi [Customer Name],\n\nI wanted to follow up on your recent quote. Please let me know if you have any questions!\n\nThank you."],
@@ -432,6 +492,7 @@ td strong { font-size: 14px; color: #f4f5fb; }
         <td><div class="actions"><button class="secondary" data-edit="${escapeHtml(c.id)}">Edit</button><button class="danger" data-delete="${escapeHtml(c.id)}">Delete</button></div></td>
       </tr>`).join("");
     $("emptyState").classList.toggle("hidden", filtered.length > 0);
+    renderAnalytics();
   }
   async function loadCustomers() {
     if (!access) return;
